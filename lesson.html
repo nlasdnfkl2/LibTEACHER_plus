@@ -136,7 +136,7 @@
     <label>
       연계 교과 선택
       <select id="subjectSelect" onchange="renderWorksheet()">
-        <option value="국어">국어 (매체 비평·주제 탐구 독서)</option>
+        <option value="국어">국어 (주제 탐구·비평적 독서)</option>
         <option value="사회">사회·통합사회 (사회문제 탐구·자료 해석)</option>
         <option value="과학">과학·통합과학 (과학기술 쟁점·보고서 작성)</option>
         <option value="역사">역사 (사료 비판·시대별 인물 탐구)</option>
@@ -164,12 +164,14 @@
 
   <script src="common.js"></script>
   <script>
+    const UNIVERSAL_KDC_GUIDE = '000 총류 · 100 철학 · 200 종교 · 300 사회과학 · 400 자연과학 · 500 기술과학 · 600 예술 · 700 언어 · 800 문학 · 900 역사 (탐구 주제와 연결되는 청구기호 서가·참고도서·연속간행물을 폭넓게 탐색)';
+
     const kdcGuide = {
-      '국어': '800 문학 (비평·수필 814, 소설 813) / 070 신문·언론·미디어 / 300 사회과학(매체)',
-      '사회': '300 사회과학 (사회학 331, 정치 340, 경제 320, 환경문제 339 / 539)',
-      '과학': '400 자연과학 (물리 420, 화학 430, 생명 470, 지구과학 450) / 500 기술과학',
-      '역사': '900 역사 (한국사 911, 동양사 910, 서양사 920, 전기 990)',
-      '진로': '370 교육·진로 / 190 윤리·자기계발 / 각 전공별 KDC 주제 서가'
+      '국어': UNIVERSAL_KDC_GUIDE,
+      '사회': UNIVERSAL_KDC_GUIDE,
+      '과학': UNIVERSAL_KDC_GUIDE,
+      '역사': UNIVERSAL_KDC_GUIDE,
+      '진로': UNIVERSAL_KDC_GUIDE
     };
 
     const models = {
@@ -219,7 +221,7 @@
         </div>
         ${stepsHtml}
         <div style="font-size:0.78rem; color:#444; margin-top:12px; text-align:right;">
-          * 참고문헌 표기 시 <strong>LibTEACHER+ 출처·참고문헌 관리</strong> 도구를 활용해 APA / 한국문헌정보학회 양식을 준수하세요.
+- 참고문헌 표기 시 <strong>LibTEACHER+ 출처·참고문헌 관리</strong> 도구를 활용해 APA / 한국문헌정보학회 양식을 준수하세요.
         </div>
       `;
     }
