@@ -1,56 +1,112 @@
-/* LIB-TEACHER 공통 인터랙션 (빛 블러 · 커스텀 커서 · 이스터에그) */
+/* LibTEACHER+ 공통 인터랙션 (커스텀 커서 자동 생성 · 빛 블러 · 이스터에그) */
 (function initLibCommon() {
   if (window.__libCommonInitialized) return;
   window.__libCommonInitialized = true;
 
-  const prefersFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
-  if (prefersFinePointer) {
-    document.body.classList.add('lib-common-ready');
+  function ensureCursorAndEffects() {
+    if (!document.querySelector('.lib-grid-bg')) {
+      const gridBg = document.createElement('div');
+      gridBg.className = 'lib-grid-bg';
+      gridBg.setAttribute('aria-hidden', 'true');
+      document.body.prepend(gridBg);
+    }
+
+    if (!document.querySelector('.cursor-glow')) {
+      const glow = document.createElement('div');
+      glow.className = 'cursor-glow';
+      glow.setAttribute('aria-hidden', 'true');
+      document.body.prepend(glow);
+    }
+
+    let cursor = document.querySelector('.custom-cursor');
+    if (!cursor) {
+      cursor = document.createElement('div');
+      cursor.className = 'custom-cursor';
+      cursor.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(cursor);
+    }
+
+    let ring = document.querySelector('.custom-cursor-ring');
+    if (!ring) {
+      ring = document.createElement('div');
+      ring.className = 'custom-cursor-ring';
+      ring.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(ring);
+    }
+
+    return { cursor, ring };
   }
 
-  const cursor = document.querySelector('.custom-cursor');
-  const ring = document.querySelector('.custom-cursor-ring');
-  let targetX = window.innerWidth / 2;
-  let targetY = window.innerHeight / 2;
-  let ringX = targetX;
-  let ringY = targetY;
-
-  window.addEventListener('pointermove', (e) => {
-    targetX = e.clientX;
-    targetY = e.clientY;
-    document.documentElement.style.setProperty('--mouse-x', `${targetX}px`);
-    document.documentElement.style.setProperty('--mouse-y', `${targetY}px`);
-    if (cursor) {
-      cursor.style.left = `${targetX}px`;
-      cursor.style.top = `${targetY}px`;
+  function setupPointerEffects() {
+    const prefersFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+    if (prefersFinePointer) {
+      document.body.classList.add('lib-common-ready');
     }
-  }, { passive: true });
 
-  function animateRing() {
-    ringX += (targetX - ringX) * 0.18;
-    ringY += (targetY - ringY) * 0.18;
-    if (ring) {
-      ring.style.left = `${ringX}px`;
-      ring.style.top = `${ringY}px`;
+    const { cursor, ring } = ensureCursorAndEffects();
+    let targetX = window.innerWidth / 2;
+    let targetY = window.innerHeight / 2;
+    let ringX = targetX;
+    let ringY = targetY;
+
+    window.addEventListener('pointermove', (e) => {
+      targetX = e.clientX;
+      targetY = e.clientY;
+      document.documentElement.style.setProperty('--mouse-x', `${targetX}px`);
+      document.documentElement.style.setProperty('--mouse-y', `${targetY}px`);
+      if (cursor) {
+        cursor.style.left = `${targetX}px`;
+        cursor.style.top = `${targetY}px`;
+      }
+    }, { passive: true });
+
+    function animateRing() {
+      ringX += (targetX - ringX) * 0.18;
+      ringY += (targetY - ringY) * 0.18;
+      if (ring) {
+        ring.style.left = `${ringX}px`;
+        ring.style.top = `${ringY}px`;
+      }
+      requestAnimationFrame(animateRing);
     }
     requestAnimationFrame(animateRing);
+
+    const hoverSelector = [
+      'a',
+      'button',
+      'input',
+      'select',
+      'textarea',
+      'label',
+      '.btn',
+      '.preset-chip',
+      '.copyleft-badge',
+      '.dropzone',
+      '.lib-select-trigger',
+      '.lib-select-option'
+    ].join(', ');
+
+    document.addEventListener('pointerover', (e) => {
+      if (e.target && e.target.closest(hoverSelector)) {
+        document.body.classList.add('is-hovering');
+      }
+    });
+
+    document.addEventListener('pointerout', (e) => {
+      if (e.target && e.target.closest(hoverSelector)) {
+        document.body.classList.remove('is-hovering');
+      }
+    });
+
+    window.addEventListener('pointerdown', () => document.body.classList.add('is-clicking'));
+    window.addEventListener('pointerup', () => document.body.classList.remove('is-clicking'));
   }
-  requestAnimationFrame(animateRing);
 
-  const hoverSelector = 'a, button, .copyleft-badge, .dropzone';
-  document.addEventListener('pointerover', (e) => {
-    if (e.target.closest(hoverSelector)) {
-      document.body.classList.add('is-hovering');
-    }
-  });
-  document.addEventListener('pointerout', (e) => {
-    if (e.target.closest(hoverSelector)) {
-      document.body.classList.remove('is-hovering');
-    }
-  });
-
-  window.addEventListener('pointerdown', () => document.body.classList.add('is-clicking'));
-  window.addEventListener('pointerup', () => document.body.classList.remove('is-clicking'));
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupPointerEffects);
+  } else {
+    setupPointerEffects();
+  }
 
   // 이스터에그 ('frog' 입력 또는 카피레프트 배지 5회 클릭)
   let keyBuffer = '';
@@ -62,21 +118,35 @@
     const toast = document.getElementById('frogToast');
     badge?.classList.add('unlocked');
     if (!toast) return;
-    toast.classList.add('show');
+    toast.style.display = 'block';
+    requestAnimationFrame(() => {
+      toast.classList.add('show');
+    });
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toast.classList.remove('show');
     }, 4200);
   };
 
-  const copyleftBadge = document.getElementById('copyleftBadge');
-  copyleftBadge?.addEventListener('click', () => {
-    badgeClicks += 1;
-    if (badgeClicks >= 5) {
-      badgeClicks = 0;
-      window.triggerFrogEasterEgg();
+  function bindEasterEgg() {
+    const copyleftBadge = document.getElementById('copyleftBadge');
+    if (copyleftBadge && !copyleftBadge.dataset.frogBound) {
+      copyleftBadge.dataset.frogBound = 'true';
+      copyleftBadge.addEventListener('click', () => {
+        badgeClicks += 1;
+        if (badgeClicks >= 5) {
+          badgeClicks = 0;
+          window.triggerFrogEasterEgg();
+        }
+      });
     }
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindEasterEgg);
+  } else {
+    bindEasterEgg();
+  }
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
