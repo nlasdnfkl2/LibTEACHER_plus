@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LIB-TEACHER // 학교도서관 장서 및 출처 관리 입장</title>
+  <title>사서 지원 서비스: LibTEACHER+ // 학교도서관 통합 업무 지원</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="common.css">
   <style>
@@ -27,7 +27,7 @@
     .top-banner,
     .launcher {
       width: 100%;
-      max-width: 600px;
+      max-width: 680px;
       position: relative;
       z-index: 1;
     }
@@ -36,7 +36,7 @@
       background: #ffffff;
       border: var(--border-thick);
       box-shadow: var(--shadow-lg);
-      padding: 18px 22px;
+      padding: 20px 24px;
       text-align: center;
     }
 
@@ -45,7 +45,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
     }
 
@@ -70,7 +70,7 @@
     }
 
     .top-title {
-      font-size: 1.35rem;
+      font-size: 1.45rem;
       font-weight: 900;
       letter-spacing: -0.02em;
     }
@@ -79,16 +79,16 @@
       font-size: 0.88rem;
       font-weight: 600;
       color: #444444;
-      margin-top: 4px;
+      margin-top: 6px;
     }
 
     .launcher {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
     }
 
-    @media (max-width: 540px) {
+    @media (max-width: 580px) {
       .launcher { grid-template-columns: 1fr; }
     }
 
@@ -98,7 +98,7 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      padding: 42px 20px;
+      padding: 36px 20px;
       border: var(--border-thick);
       box-shadow: 8px 8px 0 var(--black);
       text-decoration: none;
@@ -109,6 +109,8 @@
 
     .nav-btn.weeding { background: var(--yellow); }
     .nav-btn.citation { background: var(--cyan); }
+    .nav-btn.acquisition { background: #ff9ebb; } /* 수서·희망도서 확장용 */
+    .nav-btn.lesson { background: #b8f28c; }      /* 도서관 활용수업 확장용 */
 
     .nav-btn:hover {
       transform: translate(-4px, -4px);
@@ -123,7 +125,7 @@
     .nav-tag {
       background: var(--black);
       color: #ffffff;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 900;
       padding: 3px 10px;
       letter-spacing: 0.04em;
@@ -135,12 +137,12 @@
     }
 
     .nav-title {
-      font-size: 1.55rem;
+      font-size: 1.45rem;
       font-weight: 900;
     }
 
     .nav-desc {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 700;
       color: #222222;
     }
@@ -165,25 +167,25 @@
     <div class="top-meta-row">
       <span class="top-pill">
         <span class="live-dot" aria-hidden="true"></span>
-        LIB-TEACHER v1.4
+        LibTEACHER+ v2.0
       </span>
-      <span class="desk-tag">DDC · 제적 7% 상한 · 참고문헌</span>
+      <span class="desk-tag">KDC/DDC · 제적 7% 상한 · 수서·수업 · 참고문헌</span>
     </div>
-    <h1 class="top-title">학교도서관 장서 제적 판별 &amp; 출처 관리</h1>
-    <p class="top-sub">원하는 작업 공간을 선택해 입장하세요. <span style="opacity:0.75;">(키보드 1 / 2 단축키 지원)</span></p>
+    <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
+    <p class="top-sub">학교도서관 실무 및 수업 지원 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~2 단축키 지원)</span></p>
   </header>
 
   <nav class="launcher anim-pop-delay" aria-label="작업 페이지 선택">
     <a href="weeding.html" class="nav-btn weeding btn-shine" data-hotkey="1">
       <span class="nav-tag">COLLECTION</span>
-      <span class="nav-title">장서관리 페이지</span>
-      <span class="nav-desc">제적 판별 · 7% 상한 · 사유서 출력</span>
+      <span class="nav-title">장서 제적 관리</span>
+      <span class="nav-desc">제적 판별 · 7% 상한 · 폐기 사유서 출력</span>
       <span class="nav-shortcut">KEY [1]</span>
     </a>
     <a href="citation.html" class="nav-btn citation btn-shine" data-hotkey="2">
       <span class="nav-tag">CITATION</span>
-      <span class="nav-title">출처 관리 페이지</span>
-      <span class="nav-desc">도서/DOI 조회 · 참고문헌 목록</span>
+      <span class="nav-title">출처·참고문헌 관리</span>
+      <span class="nav-desc">ISBN/DOI 조회 · 학생 탐구보고서 출처 표기</span>
       <span class="nav-shortcut">KEY [2]</span>
     </a>
   </nav>
