@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>수서·희망도서 검토 // LibTEACHER+</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f8f6f0;
+      --black: #111111;
+      --pink: #ffa6c9;
+      --yellow: #ffe666;
+      --green: #9bf685;
+      --cyan: #7ce7ff;
+      --red: #ff7b7b;
+      --border: 3px solid #111111;
+      --shadow: 6px 6px 0 #111111;
+    }
+    body {
+      font-family: "Pretendard Variable", Pretendard, sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      padding: 24px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--pink);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 16px 22px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar h1 { font-size: 1.4rem; font-weight: 900; }
+    .btn {
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--black);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
+    .btn.primary { background: var(--yellow); }
+    .btn.success { background: var(--green); }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: #ffffff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: var(--black);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+    }
+    textarea {
+      width: 100%;
+      height: 150px;
+      border: 2px solid var(--black);
+      padding: 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      resize: vertical;
+      margin-top: 8px;
+    }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: #fff;
+      border: var(--border);
+      padding: 14px;
+      text-align: center;
+      box-shadow: 4px 4px 0 var(--black);
+    }
+    .stat-num { font-size: 1.6rem; font-weight: 900; }
+    .stat-label { font-size: 0.78rem; font-weight: 700; color: #444; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: var(--border);
+      font-size: 0.86rem;
+    }
+    th, td {
+      border: 2px solid var(--black);
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th { background: #eeeae0; font-weight: 900; }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border: 2px solid var(--black);
+      font-weight: 800;
+      font-size: 0.75rem;
+    }
+    .st-ok { background: var(--green); }
+    .st-dup { background: var(--red); }
+    .st-warn { background: var(--yellow); }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; background: #fff; }
+      .card, table { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div>
+      <span class="badge">ACQUISITION // LibTEACHER+</span>
+      <h1>수서·희망도서 자동 검토기</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" onclick="loadSampleData()">샘플 데이터 채우기</button>
+      <a href="index.html" class="btn">← 메인으로</a>
+    </div>
+  </header>
+
+  <section class="grid-2 no-print">
+    <div class="card">
+      <h2><span class="badge">STEP 1</span> 기존 소장목록 (DLS 추출)</h2>
+      <p style="font-size:0.82rem; color:#444;">형식: <code>ISBN, 서명</code> (한 줄에 한 권씩 붙여넣기 또는 CSV 업로드)</p>
+      <input type="file" id="ownedFile" accept=".csv,.txt" style="margin-top:8px; font-size:0.8rem;" onchange="handleFileUpload(event, 'ownedInput')">
+      <textarea id="ownedInput" placeholder="9788936434120, 아몬드&#10;9788954682152, 작별하지 않는다&#10;9791191043761, 세이노의 가르침"></textarea>
+    </div>
+    <div class="card">
+      <h2><span class="badge">STEP 2</span> 희망도서 신청 내역</h2>
+      <p style="font-size:0.82rem; color:#444;">형식: <code>ISBN, 서명, 저자, 출판사, 정가, 신청자</code></p>
+      <input type="file" id="wishFile" accept=".csv,.txt" style="margin-top:8px; font-size:0.8rem;" onchange="handleFileUpload(event, 'wishInput')">
+      <textarea id="wishInput" placeholder="9788936434120, 아몬드, 손원평, 창비, 14000, 20312 김민준&#10;9788932039985, 일인칭 단수, 무라카미 하루키, 문학동네, 15500, 10504 이서연"></textarea>
+    </div>
+  </section>
+
+  <div class="controls no-print">
+    <button class="btn primary" onclick="analyzeBooks()">🔍 중복·적합성 일괄 검토 실행</button>
+    <button class="btn success" onclick="exportApprovedCSV()">📥 심의용 구입예정목록 CSV 다운로드</button>
+    <button class="btn" onclick="window.print()">🖨️ 운영위 심의안 인쇄</button>
+    <label style="font-size:0.84rem; font-weight:800; margin-left:auto;">
+      단가 상한선(원): <input type="number" id="priceLimit" value="35000" style="width:90px; padding:4px; border:2px solid #111; font-weight:800;">
+    </label>
+  </div>
+
+  <section class="stats-bar">
+    <div class="stat-box"><div class="stat-num" id="cntTotal">0</div><div class="stat-label">총 신청 권수</div></div>
+    <div class="stat-box" style="background:var(--green);"><div class="stat-num" id="cntOk">0</div><div class="stat-label">구입 적격</div></div>
+    <div class="stat-box" style="background:var(--red);"><div class="stat-num" id="cntDup">0</div><div class="stat-label">기소장·신청중복</div></div>
+    <div class="stat-box" style="background:var(--cyan);"><div class="stat-num" id="sumPrice">0원</div><div class="stat-label">적격 도서 예상 예산</div></div>
+  </section>
+
+  <div class="card">
+    <h2 style="margin-bottom:14px;">학교도서관운영위원회 수서 심의 검토 결과표</h2>
+    <div style="overflow-x:auto;">
+      <table id="resultTable">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>판정</th>
+            <th>ISBN</th>
+            <th>서명</th>
+            <th>저자 / 출판사</th>
+            <th>정가</th>
+            <th>신청자</th>
+            <th>검토 사유</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">데이터를 입력한 뒤 [일괄 검토 실행] 버튼을 눌러주세요.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    let reviewedList = [];
+
+    function handleFileUpload(e, targetId) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById(targetId).value = ev.target.result;
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function loadSampleData() {
+      document.getElementById('ownedInput').value = [
+        '9788936434120, 아몬드',
+        '9788954682152, 작별하지 않는다',
+        '9791191043761, 세이노의 가르침',
+        '9788934942467, 총 균 쇠'
+      ].join('\n');
+
+      document.getElementById('wishInput').value = [
+        '9788936434120, 아몬드, 손원평, 창비, 14000, 20312 김민준',
+        '9788932039985, 일인칭 단수, 무라카미 하루키, 문학동네, 15500, 10504 이서연',
+        '9791168341234, 물리학자는 영화에서 과학을 본다, 정재승, 어크로스, 17800, 20118 박지훈',
+        '9791168341234, 물리학자는 영화에서 과학을 본다, 정재승, 어크로스, 17800, 30205 최유나',
+        '9788960777330, 만화 원피스 105권 세트, 오다 에이치로, 대원씨아이, 55000, 10822 강도윤'
+      ].join('\n');
+      analyzeBooks();
+    }
+
+    function normalizeStr(s) {
+      return (s || '').replace(/[^0-9a-zA-Z가-힣]/g, '').toLowerCase();
+    }
+
+    function analyzeBooks() {
+      const ownedLines = document.getElementById('ownedInput').value.split(/\r?\n/).filter(Boolean);
+      const wishLines = document.getElementById('wishInput').value.split(/\r?\n/).filter(Boolean);
+      const priceLimit = Number(document.getElementById('priceLimit').value) || 35000;
+
+      const ownedIsbns = new Set();
+      const ownedTitles = new Set();
+
+      ownedLines.forEach(line => {
+        const parts = line.split(',').map(p => p.trim());
+        if (parts[0]) ownedIsbns.add(parts[0].replace(/[^0-9Xx]/g, ''));
+        if (parts[1]) ownedTitles.add(normalizeStr(parts[1]));
+      });
+
+      const seenWishIsbns = new Set();
+      reviewedList = [];
+      let okCount = 0, dupCount = 0, totalBudget = 0;
+
+      wishLines.forEach((line, idx) => {
+        const [isbnRaw = '', title = '', author = '-', publisher = '-', priceRaw = '0', requester = '-'] = line.split(',').map(p => p.trim());
+        const isbn = isbnRaw.replace(/[^0-9Xx]/g, '');
+        const price = Number(priceRaw.replace(/[^0-9]/g, '')) || 0;
+        const normTitle = normalizeStr(title);
+
+        let status = '적격';
+        let statusClass = 'st-ok';
+        let reason = '구입 가능';
+
+        if (isbn && ownedIsbns.has(isbn)) {
+          status = '제외(기소장)';
+          statusClass = 'st-dup';
+          reason = '도서관 동일 ISBN 소장 중';
+          dupCount++;
+        } else if (normTitle && ownedTitles.has(normTitle)) {
+          status = '보류(유사서명)';
+          statusClass = 'st-warn';
+          reason = '동일 서명 소장 확인 필요';
+        } else if (isbn && seenWishIsbns.has(isbn)) {
+          status = '제외(중복신청)';
+          statusClass = 'st-dup';
+          reason = '금회 희망도서 내 복본 신청';
+          dupCount++;
+        } else if (price > priceLimit) {
+          status = '보류(고액/세트)';
+          statusClass = 'st-warn';
+          reason = `단가 상한(${priceLimit.toLocaleString()}원) 초과`;
+        } else if (/만화|코믹|웹툰|라이트노벨/.test(title)) {
+          status = '보류(심의대상)';
+          statusClass = 'st-warn';
+          reason = '학습만화/만화류 위원회 심의 필요';
+        } else {
+          okCount++;
+          totalBudget += price;
+        }
+
+        if (isbn) seenWishIsbns.add(isbn);
+        reviewedList.push({ no: idx + 1, status, statusClass, isbn, title, author, publisher, price, requester, reason });
+      });
+
+      document.getElementById('cntTotal').textContent = reviewedList.length;
+      document.getElementById('cntOk').textContent = okCount;
+      document.getElementById('cntDup').textContent = dupCount;
+      document.getElementById('sumPrice').textContent = totalBudget.toLocaleString() + '원';
+
+      const tbody = document.querySelector('#resultTable tbody');
+      tbody.innerHTML = reviewedList.map(item => `
+        <tr>
+          <td>${item.no}</td>
+          <td><span class="status-pill ${item.statusClass}">${item.status}</span></td>
+          <td>${item.isbn || '-'}</td>
+          <td><strong>${item.title}</strong></td>
+          <td>${item.author} / ${item.publisher}</td>
+          <td>${item.price.toLocaleString()}원</td>
+          <td>${item.requester}</td>
+          <td>${item.reason}</td>
+        </tr>
+      `).join('');
+    }
+
+    function exportApprovedCSV() {
+      const approved = reviewedList.filter(r => r.status === '적격');
+      if (!approved.length) {
+        alert('먼저 검토를 실행하거나 구입 적격 도서가 있어야 합니다.');
+        return;
+      }
+      const header = '연번,ISBN,서명,저자,출판사,정가,신청자\n';
+      const rows = approved.map((r, i) => `${i + 1},"${r.isbn}","${r.title}","${r.author}","${r.publisher}",${r.price},"${r.requester}"`).join('\n');
+      const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'LibTEACHER_구입예정도서목록.csv';
+      a.click();
+    }
+  </script>
+</body>
+</html>

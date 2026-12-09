@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>도서관 활용수업 키트 // LibTEACHER+</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f8f6f0;
+      --black: #111111;
+      --green: #9bf685;
+      --yellow: #ffe666;
+      --cyan: #7ce7ff;
+      --border: 3px solid #111111;
+      --shadow: 6px 6px 0 #111111;
+    }
+    body {
+      font-family: "Pretendard Variable", Pretendard, sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      padding: 24px;
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--green);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 16px 22px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar h1 { font-size: 1.4rem; font-weight: 900; }
+    .badge { background: var(--black); color: #fff; font-size: 0.72rem; padding: 2px 7px; }
+    .btn {
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--black);
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
+    .btn.primary { background: var(--yellow); }
+    .form-card {
+      background: #fff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 720px) { .form-card { grid-template-columns: 1fr; } }
+    label { display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 0.85rem; }
+    select, input {
+      border: 2px solid var(--black);
+      padding: 9px 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .worksheet {
+      background: #ffffff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 32px;
+    }
+    .ws-header {
+      border-bottom: 3px solid var(--black);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .ws-title { font-size: 1.45rem; font-weight: 900; }
+    .ws-meta { font-size: 0.85rem; font-weight: 700; }
+    .kdc-box {
+      background: #f3efe6;
+      border: 2px solid var(--black);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      font-size: 0.88rem;
+    }
+    .step-box {
+      border: 2px solid var(--black);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .step-box h3 { font-size: 0.98rem; font-weight: 900; margin-bottom: 6px; }
+    .write-lines {
+      height: 64px;
+      border-top: 1px dashed #888;
+      margin-top: 8px;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; background: #fff; }
+      .worksheet { box-shadow: none; border: 2px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div>
+      <span class="badge">LESSON KIT // LibTEACHER+</span>
+      <h1>교과연계·도서관 활용수업 활동지 생성기</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a href="citation.html" class="btn">출처 관리 페이지 연계 →</a>
+      <a href="index.html" class="btn">← 메인으로</a>
+    </div>
+  </header>
+
+  <section class="form-card no-print">
+    <label>
+      연계 교과 선택
+      <select id="subjectSelect" onchange="renderWorksheet()">
+        <option value="국어">국어 (매체 비평·주제 탐구 독서)</option>
+        <option value="사회">사회·통합사회 (사회문제 탐구·자료 해석)</option>
+        <option value="과학">과학·통합과학 (과학기술 쟁점·보고서 작성)</option>
+        <option value="역사">역사 (사료 비판·시대별 인물 탐구)</option>
+        <option value="진로">진로·창체 (진로 독서 포트폴리오)</option>
+      </select>
+    </label>
+    <label>
+      탐구 수업 모형
+      <select id="modelSelect" onchange="renderWorksheet()">
+        <option value="Big6">Big6 정보문제해결 모형 (6단계)</option>
+        <option value="KWL">K-W-L 독서 탐구 전략</option>
+        <option value="CRAAP">정보 신뢰도 평가 (CRAAP 테스트)</option>
+      </select>
+    </label>
+    <label>
+      수업 주제 / 단원명
+      <input type="text" id="topicInput" value="기후위기와 지속가능한 미래" oninput="renderWorksheet()">
+    </label>
+    <div style="grid-column: 1 / -1; display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn primary" onclick="window.print()">🖨️ 학생용 활동지 즉시 인쇄 (A4)</button>
+    </div>
+  </section>
+
+  <article class="worksheet" id="worksheetArea"></article>
+
+  <script src="common.js"></script>
+  <script>
+    const kdcGuide = {
+      '국어': '800 문학 (비평·수필 814, 소설 813) / 070 신문·언론·미디어 / 300 사회과학(매체)',
+      '사회': '300 사회과학 (사회학 331, 정치 340, 경제 320, 환경문제 339 / 539)',
+      '과학': '400 자연과학 (물리 420, 화학 430, 생명 470, 지구과학 450) / 500 기술과학',
+      '역사': '900 역사 (한국사 911, 동양사 910, 서양사 920, 전기 990)',
+      '진로': '370 교육·진로 / 190 윤리·자기계발 / 각 전공별 KDC 주제 서가'
+    };
+
+    const models = {
+      'Big6': [
+        { title: '1단계. 과제 정의 (Task Definition)', desc: '탐구 주제를 핵심 질문(연구 질문) 1~2개로 구체화하고, 필요한 정보의 범위를 정합니다.' },
+        { title: '2단계. 정보 탐색 전략 (Information Seeking)', desc: '도서관 DLS 검색대에서 추천 KDC 청구기호 서가와 학술 DB(RISS/DBpia) 키워드를 선정합니다.' },
+        { title: '3단계. 자료의 소재 확인 및 접근 (Location & Access)', desc: '서가에서 직접 찾은 단행본 2권 이상과 신뢰할 수 있는 온라인 자료 1건 이상의 서지정보를 기록합니다.' },
+        { title: '4단계. 정보의 이용 (Use of Information)', desc: '자료에서 핵심 근거를 발췌·요약하고, 내 생각과 인용 내용을 구분하여 정리합니다.' },
+        { title: '5단계. 종합 및 표현 (Synthesis) + 출처 표기', desc: '수집한 근거를 종합해 결론을 도출하고, LibTEACHER+ 출처 관리 도구 양식에 맞춰 참고문헌을 작성합니다.' },
+        { title: '6단계. 평가 (Evaluation)', desc: '탐구 과정과 결과물의 논리성, 출처 표기의 정확성을 스스로 점검합니다.' }
+      ],
+      'KWL': [
+        { title: 'K (Know) - 이미 알고 있는 내용', desc: '탐구 주제와 관련해 내가 기존에 알고 있던 배경지식과 선입견을 적어봅니다.' },
+        { title: 'W (Want to know) - 알고 싶은 질문', desc: '도서관 자료를 통해 해결하고 싶은 핵심 탐구 질문을 3가지 작성합니다.' },
+        { title: 'L (Learned) - 도서관 자료로 새롭게 알게 된 사실 & 출처', desc: '추천 KDC 서가 도서를 읽고 찾은 해답과 반드시 도서명·저자·출판년·쪽수를 함께 기록합니다.' }
+      ],
+      'CRAAP': [
+        { title: 'C (Currency · 최신성) & R (Relevance · 관련성)', desc: '자료의 발행연도가 주제를 다루기에 적절한가? 내 탐구 질문과 직접적인 관련이 있는가?' },
+        { title: 'A (Authority · 권위성) & A (Accuracy · 정확성)', desc: '저자나 발행기관이 해당 분야의 전문성을 갖추었는가? 객관적 근거와 참고문헌을 제시했는가?' },
+        { title: 'P (Purpose · 목적성) 종합 판정', desc: '정보 전달·학술 목적인가, 상업적·선동적 목적인가? 이 자료를 보고서에 인용할지 최종 결정합니다.' }
+      ]
+    };
+
+    function renderWorksheet() {
+      const subj = document.getElementById('subjectSelect').value;
+      const model = document.getElementById('modelSelect').value;
+      const topic = document.getElementById('topicInput').value || '자유 탐구 주제';
+
+      const stepsHtml = models[model].map(s => `
+        <div class="step-box">
+          <h3>${s.title}</h3>
+          <p style="font-size:0.84rem; color:#333;">${s.desc}</p>
+          <div class="write-lines"></div>
+        </div>
+      `).join('');
+
+      document.getElementById('worksheetArea').innerHTML = `
+        <div class="ws-header">
+          <div>
+            <div style="font-size:0.8rem; font-weight:800; margin-bottom:4px;">[학교도서관 활용수업 활동지 · ${subj}과 연계]</div>
+            <div class="ws-title">주제: ${topic}</div>
+          </div>
+          <div class="ws-meta">학년 반 번호: ______학년 ____반 ____번 &nbsp;|&nbsp; 이름: ______________</div>
+        </div>
+        <div class="kdc-box">
+          <strong>📚 추천 탐색 서가 (KDC 한국십진분류표 가이드):</strong> ${kdcGuide[subj]}
+        </div>
+        ${stepsHtml}
+        <div style="font-size:0.78rem; color:#444; margin-top:12px; text-align:right;">
+          * 참고문헌 표기 시 <strong>LibTEACHER+ 출처·참고문헌 관리</strong> 도구를 활용해 APA / 한국문헌정보학회 양식을 준수하세요.
+        </div>
+      `;
+    }
+
+    renderWorksheet();
+  </script>
+</body>
+</html>

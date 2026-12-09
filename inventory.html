@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>장서점검·DLS 대조 // LibTEACHER+</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f8f6f0;
+      --black: #111111;
+      --orange: #ffb36b;
+      --yellow: #ffe666;
+      --green: #9bf685;
+      --red: #ff7b7b;
+      --cyan: #7ce7ff;
+      --border: 3px solid #111111;
+      --shadow: 6px 6px 0 #111111;
+    }
+    body {
+      font-family: "Pretendard Variable", Pretendard, sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      padding: 24px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--orange);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 16px 22px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar h1 { font-size: 1.4rem; font-weight: 900; }
+    .badge { background: var(--black); color: #fff; font-size: 0.72rem; padding: 2px 7px; }
+    .btn {
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--black);
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
+    .btn.primary { background: var(--yellow); }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: #ffffff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .card h2 { font-size: 1.05rem; font-weight: 900; margin-bottom: 8px; }
+    textarea {
+      width: 100%;
+      height: 150px;
+      border: 2px solid var(--black);
+      padding: 10px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: #fff;
+      border: var(--border);
+      padding: 14px;
+      text-align: center;
+      box-shadow: 4px 4px 0 var(--black);
+    }
+    .stat-num { font-size: 1.6rem; font-weight: 900; }
+    .stat-label { font-size: 0.78rem; font-weight: 700; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: var(--border);
+      font-size: 0.86rem;
+    }
+    th, td { border: 2px solid var(--black); padding: 10px 12px; text-align: left; }
+    th { background: #eeeae0; font-weight: 900; }
+    .pill { padding: 2px 8px; border: 2px solid var(--black); font-weight: 800; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <span class="badge">INVENTORY // LibTEACHER+</span>
+      <h1>DLS 반입·장서점검 대조 도우미</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" onclick="loadSampleInventory()">샘플 점검 데이터</button>
+      <a href="index.html" class="btn">← 메인으로</a>
+    </div>
+  </header>
+
+  <section class="grid-2">
+    <div class="card">
+      <h2><span class="badge">1</span> DLS 장서 원부 (CSV/텍스트)</h2>
+      <p style="font-size:0.82rem; color:#444;">형식: <code>등록번호, 청구기호, 서명, 상태(비치/대출중/제적)</code></p>
+      <input type="file" accept=".csv,.txt" style="margin-top:8px; font-size:0.8rem;" onchange="readTxt(event, 'dlsMaster')">
+      <textarea id="dlsMaster" placeholder="EM0000101, 813.7-손66아, 아몬드, 비치&#10;EM0000102, 404-정73물, 물리학자는 영화에서 과학을 본다, 대출중"></textarea>
+    </div>
+    <div class="card">
+      <h2><span class="badge">2</span> 바코드 점검기 수집 등록번호 (.txt)</h2>
+      <p style="font-size:0.82rem; color:#444;">형식: <code>등록번호</code> (스캐너 반입 텍스트 파일 한 줄에 하나씩)</p>
+      <input type="file" accept=".txt,.csv" style="margin-top:8px; font-size:0.8rem;" onchange="readTxt(event, 'scanData')">
+      <textarea id="scanData" placeholder="EM0000101&#10;EM0000104"></textarea>
+    </div>
+  </section>
+
+  <div style="display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+    <button class="btn primary" onclick="runInventoryDiff()">📊 장서점검 대조 실행</button>
+    <button class="btn" onclick="downloadMissingCSV()">📥 분실 추정 도서 목록 다운로드</button>
+  </div>
+
+  <section class="stats-bar">
+    <div class="stat-box"><div class="stat-num" id="stTotal">0</div><div class="stat-label">원부 등록 장서</div></div>
+    <div class="stat-box" style="background:var(--green);"><div class="stat-num" id="stMatched">0</div><div class="stat-label">정상 확인(스캔+대출)</div></div>
+    <div class="stat-box" style="background:var(--red);"><div class="stat-num" id="stMissing">0</div><div class="stat-label">소재불명(분실 추정)</div></div>
+    <div class="stat-box" style="background:var(--cyan);"><div class="stat-num" id="stError">0</div><div class="stat-label">상태불일치/미등록 스캔</div></div>
+  </section>
+
+  <div class="card">
+    <h2 style="margin-bottom:12px;">장서점검 이상 내역 리포트 (소재불명 및 상태 불일치)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>구분</th>
+          <th>등록번호</th>
+          <th>청구기호</th>
+          <th>서명</th>
+          <th>DLS 원부상태</th>
+          <th>조치 권고</th>
+        </tr>
+      </thead>
+      <tbody id="invBody">
+        <tr><td colspan="6" style="text-align:center; padding:24px; color:#666;">원부와 스캔 데이터를 입력하고 [장서점검 대조 실행]을 클릭하세요.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    let diffResults = [];
+
+    function readTxt(e, target) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => document.getElementById(target).value = ev.target.result;
+      r.readAsText(f, 'UTF-8');
+    }
+
+    function loadSampleInventory() {
+      document.getElementById('dlsMaster').value = [
+        'EM0000101, 813.7-손66아, 아몬드, 비치',
+        'EM0000102, 404-정73물, 물리학자는 영화에서 과학을 본다, 대출중',
+        'EM0000103, 909-다72총, 총 균 쇠, 비치',
+        'EM0000104, 199.1-세68세, 세이노의 가르침, 대출중',
+        'EM0000105, 813.7-한12작, 작별하지 않는다, 비치'
+      ].join('\n');
+
+      document.getElementById('scanData').value = [
+        'EM0000101',
+        'EM0000104',
+        'EM0000999'
+      ].join('\n');
+      runInventoryDiff();
+    }
+
+    function runInventoryDiff() {
+      const masterLines = document.getElementById('dlsMaster').value.split(/\r?\n/).filter(Boolean);
+      const scanLines = document.getElementById('scanData').value.split(/\r?\n/).map(s => s.trim().toUpperCase()).filter(Boolean);
+      const scannedSet = new Set(scanLines);
+      const masterMap = new Map();
+
+      let matched = 0, missing = 0, error = 0;
+      diffResults = [];
+
+      masterLines.forEach(line => {
+        const [regNoRaw = '', callNo = '-', title = '-', status = '비치'] = line.split(',').map(s => s.trim());
+        const regNo = regNoRaw.toUpperCase();
+        if (!regNo) return;
+        masterMap.set(regNo, { regNo, callNo, title, status });
+
+        const isScanned = scannedSet.has(regNo);
+        if (isScanned && status === '대출중') {
+          error++;
+          diffResults.push({
+            type: '상태불일치',
+            color: 'var(--yellow)',
+            regNo, callNo, title, status,
+            action: '대출중 도서가 서가에서 발견됨 → 반납 처리 필요'
+          });
+        } else if (isScanned || status === '대출중') {
+          matched++;
+        } else {
+          missing++;
+          diffResults.push({
+            type: '소재불명',
+            color: 'var(--red)',
+            regNo, callNo, title, status,
+            action: '서가 미확인 → 2차 재점검 후 분실/제적 심의'
+          });
+        }
+      });
+
+      scannedSet.forEach(regNo => {
+        if (!masterMap.has(regNo)) {
+          error++;
+          diffResults.push({
+            type: '미등록 스캔',
+            color: 'var(--cyan)',
+            regNo, callNo: '-', title: '원부 미등록 바코드', status: '없음',
+            action: '타관 도서 혼입 또는 DLS 누락 확인'
+          });
+        }
+      });
+
+      document.getElementById('stTotal').textContent = masterMap.size;
+      document.getElementById('stMatched').textContent = matched;
+      document.getElementById('stMissing').textContent = missing;
+      document.getElementById('stError').textContent = error;
+
+      const tbody = document.getElementById('invBody');
+      if (!diffResults.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; font-weight:800;">🎉 모든 장서가 이상 없이 확인되었습니다!</td></tr>';
+        return;
+      }
+      tbody.innerHTML = diffResults.map(r => `
+        <tr>
+          <td><span class="pill" style="background:${r.color}">${r.type}</span></td>
+          <td><code>${r.regNo}</code></td>
+          <td>${r.callNo}</td>
+          <td><strong>${r.title}</strong></td>
+          <td>${r.status}</td>
+          <td>${r.action}</td>
+        </tr>
+      `).join('');
+    }
+
+    function downloadMissingCSV() {
+      const missingList = diffResults.filter(r => r.type === '소재불명');
+      if (!missingList.length) {
+        alert('소재불명(분실 추정) 도서 데이터가 없습니다.');
+        return;
+      }
+      const csv = '\uFEFF구분,등록번호,청구기호,서명,원부상태,조치권고\n' +
+        missingList.map(r => `"${r.type}","${r.regNo}","${r.callNo}","${r.title}","${r.status}","${r.action}"`).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'LibTEACHER_소재불명장서목록.csv';
+      a.click();
+    }
+  </script>
+</body>
+</html>

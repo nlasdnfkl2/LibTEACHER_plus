@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>서가·청구기호 라벨 생성기 // LibTEACHER+</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f8f6f0;
+      --black: #111111;
+      --purple: #d4b3ff;
+      --yellow: #ffe666;
+      --border: 3px solid #111111;
+      --shadow: 6px 6px 0 #111111;
+    }
+    body {
+      font-family: "Pretendard Variable", Pretendard, sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      padding: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--purple);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 16px 22px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar h1 { font-size: 1.4rem; font-weight: 900; }
+    .badge { background: var(--black); color: #fff; font-size: 0.72rem; padding: 2px 7px; }
+    .btn {
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--black);
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
+    .btn.primary { background: var(--yellow); }
+    .panel {
+      background: #fff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .kdc-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .preset-chip {
+      border: 2px solid var(--black);
+      padding: 5px 10px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .custom-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, select {
+      border: 2px solid var(--black);
+      padding: 8px 10px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .print-sheet {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .shelf-sign {
+      background: #fff;
+      border: 4px solid var(--black);
+      display: flex;
+      align-items: stretch;
+      min-height: 130px;
+      position: relative;
+      page-break-inside: avoid;
+    }
+    .sign-code {
+      width: 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-right: 4px solid var(--black);
+      font-weight: 900;
+      font-size: 2.1rem;
+      padding: 10px;
+    }
+    .sign-body {
+      flex: 1;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .sign-title { font-size: 1.45rem; font-weight: 900; }
+    .sign-sub { font-size: 0.85rem; font-weight: 700; color: #333; margin-top: 4px; }
+    .del-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: #fff;
+      border: 2px solid #111;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+    @media print {
+      .no-print, .del-btn { display: none !important; }
+      body { padding: 0; background: #fff; }
+      .print-sheet { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div>
+      <span class="badge">LABEL &amp; SIGN // LibTEACHER+</span>
+      <h1>서가 안내판·청구기호 라벨 조판기</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn primary" onclick="window.print()">🖨️ A4 서가 안내판 인쇄</button>
+      <a href="index.html" class="btn">← 메인으로</a>
+    </div>
+  </header>
+
+  <section class="panel no-print">
+    <h2 style="font-size:1rem; font-weight:900;">KDC 주류 및 별치기호 빠른 추가 (클릭 시 아래 인쇄판에 추가)</h2>
+    <div class="kdc-presets" id="presetContainer"></div>
+
+    <div class="custom-row">
+      <input type="text" id="customCode" placeholder="분류/별치기호 (예: 813, R)" style="width:160px;">
+      <input type="text" id="customTitle" placeholder="서가명 (예: 한국소설)" style="width:180px;">
+      <input type="text" id="customSub" placeholder="세부 안내 (예: 가나다 순 배가)" style="width:220px;">
+      <input type="color" id="customColor" value="#ffe666" style="width:48px; height:38px; padding:2px;">
+      <button class="btn primary" onclick="addCustomSign()">+ 라벨 추가</button>
+      <button class="btn" onclick="clearSigns()">전체 비우기</button>
+    </div>
+  </section>
+
+  <section class="print-sheet" id="printSheet"></section>
+
+  <script src="common.js"></script>
+  <script>
+    const kdcDefaults = [
+      { code: '000', title: '총류', sub: '백과사전 · 도서관학 · 컴퓨터 · 신문', color: '#e2e8f0' },
+      { code: '100', title: '철학', sub: '심리학 · 윤리학 · 자기계발 · 논리학', color: '#ffd6e0' },
+      { code: '200', title: '종교', sub: '비교종교 · 불교 · 기독교 · 신화', color: '#ffedd5' },
+      { code: '300', title: '사회과학', sub: '경제 · 정치 · 법 · 교육 · 사회문제', color: '#fef08a' },
+      { code: '400', title: '자연과학', sub: '수학 · 물리 · 화학 · 생명 · 지구과학', color: '#bbf7d0' },
+      { code: '500', title: '기술과학', sub: '의학 · 공학 · 건축 · 가정학 · AI기술', color: '#bae6fd' },
+      { code: '600', title: '예술', sub: '미술 · 디자인 · 음악 · 연극 · 체육', color: '#ddd6fe' },
+      { code: '700', title: '언어', sub: '한국어 · 영어 · 일본어 · 중국어', color: '#fbcfe8' },
+      { code: '800', title: '문학', sub: '시 · 소설 · 희곡 · 수필 · 세계문학', color: '#fde68a' },
+      { code: '900', title: '역사', sub: '한국사 · 세계사 · 지리 · 인물전기', color: '#fed7aa' },
+      { code: 'R', title: '참고도서', sub: '관내 열람 전용 (사전 · 연감 · 도감)', color: '#fca5a5' },
+      { code: '신간', title: '이달의 신착도서', sub: '새로 들어온 추천·희망도서 코너', color: '#9bf685' }
+    ];
+
+    let activeSigns = [
+      kdcDefaults[3],
+      kdcDefaults[4],
+      kdcDefaults[8],
+      kdcDefaults[9]
+    ];
+
+    const presetContainer = document.getElementById('presetContainer');
+    kdcDefaults.forEach(item => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-chip';
+      btn.style.background = item.color;
+      btn.textContent = `[${item.code}] ${item.title}`;
+      btn.onclick = () => {
+        activeSigns.push(item);
+        renderSheet();
+      };
+      presetContainer.appendChild(btn);
+    });
+
+    function addCustomSign() {
+      const code = document.getElementById('customCode').value.trim();
+      const title = document.getElementById('customTitle').value.trim();
+      const sub = document.getElementById('customSub').value.trim();
+      const color = document.getElementById('customColor').value;
+      if (!code || !title) {
+        alert('분류기호와 서가명을 입력해 주세요.');
+        return;
+      }
+      activeSigns.push({ code, title, sub, color });
+      renderSheet();
+    }
+
+    function removeSign(idx) {
+      activeSigns.splice(idx, 1);
+      renderSheet();
+    }
+
+    function clearSigns() {
+      activeSigns = [];
+      renderSheet();
+    }
+
+    function renderSheet() {
+      const sheet = document.getElementById('printSheet');
+      sheet.innerHTML = activeSigns.map((s, idx) => `
+        <div class="shelf-sign">
+          <button class="del-btn no-print" onclick="removeSign(${idx})">✕</button>
+          <div class="sign-code" style="background:${s.color};">${s.code}</div>
+          <div class="sign-body">
+            <div class="sign-title">${s.title}</div>
+            <div class="sign-sub">${s.sub || ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    renderSheet();
+  </script>
+</body>
+</html>
