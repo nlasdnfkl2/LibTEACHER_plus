@@ -33,7 +33,6 @@
       overflow-x: hidden;
     }
 
-    /* 기본(세로로 길거나 정사각형에 가까운 비율): 런처 위쪽, 순위 피드 아래쪽 */
     .workspace-shell {
       width: 100%;
       max-width: 1280px;
@@ -41,17 +40,16 @@
       margin: 0 auto;
       display: grid;
       grid-template-columns: 1fr;
-      grid-template-rows: auto minmax(340px, 1fr);
+      grid-template-rows: auto minmax(360px, 1fr);
       gap: 22px;
       align-items: start;
       position: relative;
       z-index: 1;
     }
 
-    /* 가로로 긴 화면(와이드/데스크톱): 한쪽에 런처·배너 몰아 배치, 오른쪽에 순위 피드 */
     @media (min-width: 960px) and (min-aspect-ratio: 115/100) {
       .workspace-shell {
-        grid-template-columns: minmax(430px, 540px) minmax(380px, 1fr);
+        grid-template-columns: minmax(430px, 530px) minmax(390px, 1fr);
         grid-template-rows: 1fr;
         gap: 24px;
         align-items: stretch;
@@ -194,7 +192,6 @@
       line-height: 1.32;
     }
 
-    /* 순위 스트림 패널 (가로 넓은 화면: 우측 / 세로·정사각형 비율: 하단) */
     .ranking-panel {
       background: #ffffff;
       border: var(--border-thick);
@@ -203,7 +200,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      min-height: 320px;
+      min-height: 360px;
       overflow: hidden;
     }
 
@@ -229,6 +226,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .ranking-source-note {
@@ -264,52 +262,43 @@
     .stream-viewport {
       position: relative;
       flex: 1;
-      min-height: 230px;
-      max-height: 540px;
+      min-height: 290px;
+      max-height: 640px;
       overflow: hidden;
       background: #faf8f2;
       border: 2px solid var(--black);
       padding: 10px;
+      cursor: grab;
+      user-select: none;
+      touch-action: pan-x pan-y;
+    }
+
+    .stream-viewport.is-dragging {
+      cursor: grabbing;
     }
 
     .stream-track {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      animation: streamScrollVertical 26s linear infinite;
+      will-change: transform;
     }
 
-    /* 세로 공간이 좁은 화면에서는 가로 흐르는 카드 스트립도 지원 */
     @media (max-width: 959px) and (max-aspect-ratio: 115/100) {
       .stream-viewport {
-        min-height: 170px;
-        max-height: 210px;
+        min-height: 185px;
+        max-height: 225px;
         display: flex;
         align-items: center;
       }
       .stream-track {
         flex-direction: row;
         width: max-content;
-        animation: streamScrollHorizontal 32s linear infinite;
       }
       .rank-card {
-        width: 270px;
+        width: 280px;
         flex-shrink: 0;
       }
-    }
-
-    .stream-viewport:hover .stream-track {
-      animation-play-state: paused;
-    }
-
-    @keyframes streamScrollVertical {
-      0% { transform: translateY(0%); }
-      100% { transform: translateY(-50%); }
-    }
-
-    @keyframes streamScrollHorizontal {
-      0% { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
     }
 
     .rank-card {
@@ -323,12 +312,12 @@
     }
 
     .rank-num {
-      min-width: 34px;
-      height: 34px;
+      min-width: 38px;
+      height: 36px;
       background: var(--cyan);
       border: 2px solid var(--black);
       font-weight: 900;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -370,35 +359,15 @@
       white-space: nowrap;
     }
 
-    .api-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-
-    .api-input {
-      flex: 1;
-      min-width: 180px;
+    .stream-error-box {
+      background: #fff0f3;
       border: 2px solid var(--black);
-      padding: 5px 8px;
-      font-family: inherit;
-      font-size: 0.76rem;
-      font-weight: 700;
-      background: #fff;
-    }
-
-    .api-btn {
-      background: var(--green);
-      border: 2px solid var(--black);
-      box-shadow: 2px 2px 0 var(--black);
-      padding: 5px 10px;
-      font-family: inherit;
-      font-size: 0.76rem;
-      font-weight: 900;
-      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      line-height: 1.5;
+      color: #7a0019;
     }
 
     .copyleft-footer {
@@ -437,7 +406,7 @@
         <div class="top-meta-row">
           <span class="top-pill">
             <span class="live-dot" aria-hidden="true"></span>
-            LibTEACHER+ v2.1
+            LibTEACHER+ v2.2
           </span>
           <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
         </div>
@@ -508,10 +477,10 @@
       <div class="ranking-header">
         <div class="ranking-title-wrap">
           <h2 class="ranking-title">
-            <span>📚 도서 순위 스트림</span>
-            <span class="desk-tag" id="feedModeBadge">국중도·정보나루 기준 프리셋</span>
+            <span>📚 도서 순위 스트림 (최대 50위)</span>
+            <span class="desk-tag" id="feedModeBadge">자동 조회 중</span>
           </h2>
-          <p class="ranking-source-note">마우스를 올리면 일시정지됩니다 · 도서관정보나루(data4library) 키 연동 지원</p>
+          <p class="ranking-source-note">1순위 정보나루 API → 2순위 공개 도서 정보 자동 조회 · 드래그·휠 스크롤 · 호버 일시정지</p>
         </div>
         <div class="period-tabs" role="tablist" aria-label="순위 기간 선택">
           <button type="button" class="period-tab is-active" data-period="daily" onclick="switchPeriod('daily', this)">일간</button>
@@ -519,11 +488,6 @@
           <button type="button" class="period-tab" data-period="monthly" onclick="switchPeriod('monthly', this)">월간</button>
           <button type="button" class="period-tab" data-period="steady" onclick="switchPeriod('steady', this)">스테디셀러</button>
         </div>
-      </div>
-
-      <div class="api-bar">
-        <input type="text" id="d4lKeyInput" class="api-input" placeholder="도서관정보나루 인증키 입력 시 실시간 대출순위 연동 (선택)">
-        <button type="button" class="api-btn" onclick="fetchData4Library()">실시간 조회</button>
       </div>
 
       <div class="stream-viewport" id="streamViewport">
@@ -540,6 +504,9 @@
 
   <script src="common.js"></script>
   <script>
+    const D4L_AUTH_KEY = '63d8cad074b6c060781122cc6a22037adf1ff47a430df0eb17b129def15a46f5';
+    const TARGET_LIMIT = 50;
+
     const routes = {
       '1': 'weeding.html',
       '2': 'citation.html',
@@ -564,47 +531,70 @@
       }
     });
 
-    const rankingSets = {
-      daily: [
-        { rank: 1, title: '소년이 온다', author: '한강', meta: '창비 · KDC 813.7', tag: '일간 대출·화제' },
-        { rank: 2, title: '모순', author: '양귀자', meta: '쓰다 · KDC 813.7', tag: '일간 대출·화제' },
-        { rank: 3, title: '초역 부처의 말', author: '코이케 류노스케', meta: '포레스트북스 · KDC 220', tag: '일간 추천' },
-        { rank: 4, title: '완전한 행복', author: '정유정', meta: '은행나무 · KDC 813.7', tag: '일간 대출·화제' },
-        { rank: 5, title: '물고기는 존재하지 않는다', author: '룰루 밀러', meta: '곰출판 · KDC 487', tag: '탐구 추천' },
-        { rank: 6, title: '어린 왕자', author: '앙투안 드 생텍쥐페리', meta: '열린책들 · KDC 863', tag: '일간 대출·화제' }
-      ],
-      weekly: [
-        { rank: 1, title: '채식주의자', author: '한강', meta: '창비 · KDC 813.7', tag: '주간 인기' },
-        { rank: 2, title: '작별하지 않는다', author: '한강', meta: '문학동네 · KDC 813.7', tag: '주간 인기' },
-        { rank: 3, title: '세이노의 가르침', author: '세이노', meta: '데이원 · KDC 199.1', tag: '주간 인기' },
-        { rank: 4, title: '도둑맞은 집중력', author: '요한 하리', meta: '어크로스 · KDC 331', tag: '주간 인기' },
-        { rank: 5, title: '팩트풀니스', author: '한스 로슬링', meta: '김영사 · KDC 301', tag: '교과 연계' },
-        { rank: 6, title: '불편한 편의점', author: '김호연', meta: '나무옆의자 · KDC 813.7', tag: '주간 인기' }
-      ],
-      monthly: [
-        { rank: 1, title: '총, 균, 쇠', author: '재레드 다이아몬드', meta: '문학사상 · KDC 909', tag: '월간 대출 상위' },
-        { rank: 2, title: '사피엔스', author: '유발 하라리', meta: '김영사 · KDC 909', tag: '월간 대출 상위' },
-        { rank: 3, title: '아몬드', author: '손원평', meta: '창비 · KDC 813.7', tag: '월간 대출 상위' },
-        { rank: 4, title: '정의란 무엇인가', author: '마이클 샌델', meta: '와이즈베리 · KDC 340', tag: '월간 대출 상위' },
-        { rank: 5, title: '이기적 유전자', author: '리처드 도킨스', meta: '을유문화사 · KDC 473', tag: '월간 대출 상위' },
-        { rank: 6, title: '코스모스', author: '칼 세이건', meta: '사이언스북스 · KDC 440', tag: '월간 대출 상위' }
-      ],
-      steady: [
-        { rank: 1, title: '데미안', author: '헤르만 헤세', meta: '민음사 · KDC 853', tag: '스테디셀러' },
-        { rank: 2, title: '1984', author: '조지 오웰', meta: '열린책들 · KDC 843', tag: '스테디셀러' },
-        { rank: 3, title: '호밀밭의 파수꾼', author: 'J. D. 샐린저', meta: '민음사 · KDC 843', tag: '스테디셀러' },
-        { rank: 4, title: '그리스 로마 신화', author: '이윤기', meta: '웅진지식하우스 · KDC 219', tag: '스테디셀러' },
-        { rank: 5, title: '난쟁이가 쏘아올린 작은 공', author: '조세희', meta: '이성과힘 · KDC 813.6', tag: '스테디셀러' },
-        { rank: 6, title: '설득의 심리학', author: '로버트 치알디니', meta: '21세기북스 · KDC 189', tag: '스테디셀러' }
-      ]
-    };
-
     let currentPeriod = 'daily';
+    let autoScrollEnabled = false;
 
-    function renderStream(items) {
-      const track = document.getElementById('streamTrack');
-      const loopItems = [...items, ...items];
-      track.innerHTML = loopItems.map(item => `
+    const viewport = document.getElementById('streamViewport');
+    const track = document.getElementById('streamTrack');
+    const badgeEl = document.getElementById('feedModeBadge');
+
+    let isHorizontalMode = false;
+    let halfSpan = 1;
+    let offset = 0;
+    let isHovering = false;
+    let isDragging = false;
+    let dragStartCoord = 0;
+    let dragStartOffset = 0;
+    let lastFrameTime = performance.now();
+
+    function detectAxisMode() {
+      const narrowSquare = window.innerWidth <= 959 && (window.innerWidth / Math.max(1, window.innerHeight)) <= 1.15;
+      isHorizontalMode = narrowSquare;
+    }
+
+    function applyTransform() {
+      if (!autoScrollEnabled || !halfSpan || halfSpan <= 1) return;
+      while (offset < -halfSpan) offset += halfSpan;
+      while (offset > 0) offset -= halfSpan;
+
+      if (isHorizontalMode) {
+        track.style.transform = `translate3d(${offset}px, 0, 0)`;
+      } else {
+        track.style.transform = `translate3d(0, ${offset}px, 0)`;
+      }
+    }
+
+    function measureHalfSpan() {
+      detectAxisMode();
+      if (!autoScrollEnabled) {
+        track.style.transform = 'translate3d(0, 0, 0)';
+        return;
+      }
+      if (isHorizontalMode) {
+        halfSpan = Math.max(1, track.scrollWidth / 2);
+      } else {
+        halfSpan = Math.max(1, track.scrollHeight / 2);
+      }
+      applyTransform();
+    }
+
+    function renderError(message) {
+      autoScrollEnabled = false;
+      track.style.transform = 'translate3d(0, 0, 0)';
+      badgeEl.textContent = '조회 오류';
+      track.innerHTML = `
+        <div class="stream-error-box">
+          <strong>[오류] 도서 순위 데이터를 불러오지 못했습니다.</strong><br>
+          ${message}
+        </div>
+      `;
+    }
+
+    function renderItems(items, sourceLabel, enableLoop = true) {
+      autoScrollEnabled = enableLoop && items.length > 0;
+      badgeEl.textContent = sourceLabel;
+      const list = autoScrollEnabled ? [...items, ...items] : items;
+      track.innerHTML = list.map(item => `
         <div class="rank-card">
           <div class="rank-num">#${item.rank}</div>
           <div class="rank-meta">
@@ -614,62 +604,221 @@
           <span class="rank-tag">${item.tag}</span>
         </div>
       `).join('');
+      offset = 0;
+      requestAnimationFrame(() => {
+        measureHalfSpan();
+      });
+    }
+
+    async function fetchPrimaryData4Library(period) {
+      const endDt = new Date();
+      const startDt = new Date();
+      const daysBack = period === 'daily' ? 3 : period === 'weekly' ? 7 : period === 'monthly' ? 30 : 120;
+      startDt.setDate(endDt.getDate() - daysBack);
+      const fmt = (d) => d.toISOString().slice(0, 10);
+
+      const url = `https://data4library.kr/api/loanItemSrch?authKey=${encodeURIComponent(D4L_AUTH_KEY)}&startDt=${fmt(startDt)}&endDt=${fmt(endDt)}&pageNo=1&pageSize=${TARGET_LIMIT}&format=json`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`정보나루 HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      if (data?.response?.error) {
+        throw new Error(String(data.response.error));
+      }
+      const docs = data?.response?.docs || [];
+      if (!Array.isArray(docs) || docs.length === 0) {
+        throw new Error('정보나루 응답 도서 목록이 비어 있습니다.');
+      }
+
+      return docs.slice(0, TARGET_LIMIT).map((entry, idx) => {
+        const b = entry.doc || {};
+        return {
+          rank: Number(b.ranking || idx + 1),
+          title: b.bookname || '제목 정보 없음',
+          author: b.authors || '저자 정보 없음',
+          meta: `${b.publisher || '출판사 미상'} · KDC ${b.class_no || '-'}`,
+          tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '정보나루'
+        };
+      });
+    }
+
+    async function fetchSecondaryPublicBooks(period) {
+      const queryByPeriod = {
+        daily: 'subject:fiction',
+        weekly: 'subject:science',
+        monthly: 'subject:history',
+        steady: 'subject:philosophy'
+      };
+      const q = encodeURIComponent(queryByPeriod[period] || 'subject:literature');
+
+      // 2순위-A: Open Library 공개 검색 API (인증키 불필요)
+      try {
+        const olUrl = `https://openlibrary.org/search.json?q=${q}&limit=${TARGET_LIMIT}`;
+        const olRes = await fetch(olUrl);
+        if (olRes.ok) {
+          const olData = await olRes.json();
+          const docs = Array.isArray(olData?.docs) ? olData.docs : [];
+          if (docs.length > 0) {
+            return docs.slice(0, TARGET_LIMIT).map((d, idx) => {
+              const authors = Array.isArray(d.author_name) && d.author_name.length
+                ? d.author_name.slice(0, 2).join(', ')
+                : '저자 정보 없음';
+              const pub = Array.isArray(d.publisher) && d.publisher.length
+                ? d.publisher[0]
+                : '출판사 정보 없음';
+              const year = d.first_publish_year ? ` · ${d.first_publish_year}` : '';
+              return {
+                rank: idx + 1,
+                title: d.title || '제목 정보 없음',
+                author: authors,
+                meta: `${pub}${year}`,
+                tag: '공개서지(OL)'
+              };
+            });
+          }
+        }
+      } catch (_) {
+        // 다음 공개 엔드포인트로 진행
+      }
+
+      // 2순위-B: Google Books 공개 도서 API (인증키 불필요)
+      const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=40&printType=books`;
+      const gbRes = await fetch(gbUrl);
+      if (!gbRes.ok) {
+        throw new Error(`공개 서지 조회 실패(HTTP ${gbRes.status})`);
+      }
+      const gbData = await gbRes.json();
+      const items = Array.isArray(gbData?.items) ? gbData.items : [];
+      if (items.length === 0) {
+        throw new Error('공개 서지 검색 결과가 없습니다.');
+      }
+
+      return items.slice(0, TARGET_LIMIT).map((item, idx) => {
+        const info = item.volumeInfo || {};
+        const authors = Array.isArray(info.authors) && info.authors.length
+          ? info.authors.join(', ')
+          : '저자 정보 없음';
+        const pub = info.publisher || '출판사 정보 없음';
+        const year = info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : '';
+        return {
+          rank: idx + 1,
+          title: info.title || '제목 정보 없음',
+          author: authors,
+          meta: `${pub}${year}`,
+          tag: '공개서지(GB)'
+        };
+      });
+    }
+
+    async function loadRanking(period) {
+      autoScrollEnabled = false;
+      track.style.transform = 'translate3d(0, 0, 0)';
+      badgeEl.textContent = '1순위 정보나루 조회 중...';
+      track.innerHTML = `
+        <div class="rank-card">
+          <div class="rank-num">...</div>
+          <div class="rank-meta">
+            <div class="rank-book-title">도서 순위를 자동으로 불러오는 중입니다</div>
+            <div class="rank-book-sub">1순위: 도서관정보나루 API → 2순위: 공개 도서 정보</div>
+          </div>
+          <span class="rank-tag">조회 중</span>
+        </div>
+      `;
+
+      let primaryError = null;
+      try {
+        const primaryItems = await fetchPrimaryData4Library(period);
+        renderItems(primaryItems, `정보나루 1순위 (${primaryItems.length}건)`, true);
+        return;
+      } catch (err) {
+        primaryError = err;
+      }
+
+      badgeEl.textContent = '2순위 공개 정보 조회 중...';
+      try {
+        const secondaryItems = await fetchSecondaryPublicBooks(period);
+        renderItems(secondaryItems, `공개 서지 2순위 (${secondaryItems.length}건)`, true);
+      } catch (secondaryErr) {
+        const reason1 = primaryError && primaryError.message ? primaryError.message : '1순위 조회 실패';
+        const reason2 = secondaryErr && secondaryErr.message ? secondaryErr.message : '2순위 조회 실패';
+        renderError(`1순위(도서관정보나루): ${reason1}<br>2순위(공개 도서 정보): ${reason2}`);
+      }
     }
 
     function switchPeriod(period, btnEl) {
       currentPeriod = period;
       document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('is-active'));
       if (btnEl) btnEl.classList.add('is-active');
-      renderStream(rankingSets[period] || rankingSets.daily);
+      loadRanking(period);
     }
 
-    async function fetchData4Library() {
-      const key = document.getElementById('d4lKeyInput').value.trim();
-      if (!key) {
-        if (window.showLibNotice) {
-          window.showLibNotice('도서관정보나루 인증키를 입력해 주세요.', 'info');
-        }
-        return;
+    function stepStream(now) {
+      const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (autoScrollEnabled && !isHovering && !isDragging && halfSpan > 1) {
+        const speedPxPerSec = isHorizontalMode ? 48 : 36;
+        offset -= speedPxPerSec * dt;
+        applyTransform();
       }
+      requestAnimationFrame(stepStream);
+    }
 
-      const endDt = new Date();
-      const startDt = new Date();
-      const daysBack = currentPeriod === 'daily' ? 3 : currentPeriod === 'weekly' ? 7 : 30;
-      startDt.setDate(endDt.getDate() - daysBack);
+    viewport.addEventListener('pointerenter', () => {
+      isHovering = true;
+    });
 
-      const fmt = (d) => d.toISOString().slice(0, 10);
-      const url = `https://data4library.kr/api/loanItemSrch?authKey=${encodeURIComponent(key)}&startDt=${fmt(startDt)}&endDt=${fmt(endDt)}&pageNo=1&pageSize=10&format=json`;
+    viewport.addEventListener('pointerleave', () => {
+      isHovering = false;
+      isDragging = false;
+      viewport.classList.remove('is-dragging');
+    });
 
-      try {
-        const res = await fetch(url);
-        const data = await res.json();
-        const docs = data?.response?.docs || [];
-        if (!docs.length) throw new Error('응답 항목 없음');
+    viewport.addEventListener('pointerdown', (e) => {
+      if (!autoScrollEnabled) return;
+      isDragging = true;
+      viewport.classList.add('is-dragging');
+      viewport.setPointerCapture(e.pointerId);
+      dragStartCoord = isHorizontalMode ? e.clientX : e.clientY;
+      dragStartOffset = offset;
+    });
 
-        const mapped = docs.map((d, idx) => {
-          const b = d.doc || {};
-          return {
-            rank: Number(b.ranking || idx + 1),
-            title: b.bookname || '제목 미상',
-            author: b.authors || '저자 미상',
-            meta: `${b.publisher || '-'} · KDC ${b.class_no || '-'}`,
-            tag: `대출 ${b.loan_count || '-'}`
-          };
-        });
+    viewport.addEventListener('pointermove', (e) => {
+      if (!isDragging || !autoScrollEnabled) return;
+      const currentCoord = isHorizontalMode ? e.clientX : e.clientY;
+      const delta = currentCoord - dragStartCoord;
+      offset = dragStartOffset + delta;
+      applyTransform();
+    });
 
-        document.getElementById('feedModeBadge').textContent = '도서관정보나루 실시간 연동';
-        renderStream(mapped);
-        if (window.showLibNotice) {
-          window.showLibNotice('도서관정보나루 인기대출순위를 불러왔습니다.', 'success');
-        }
-      } catch (err) {
-        if (window.showLibNotice) {
-          window.showLibNotice('API 조회에 실패해 기본 순위 스트림을 유지합니다.', 'warn');
-        }
+    function endDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      viewport.classList.remove('is-dragging');
+      if (e && viewport.hasPointerCapture(e.pointerId)) {
+        viewport.releasePointerCapture(e.pointerId);
       }
     }
 
-    renderStream(rankingSets.daily);
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
+
+    viewport.addEventListener('wheel', (e) => {
+      if (!autoScrollEnabled) return;
+      e.preventDefault();
+      const delta = isHorizontalMode
+        ? (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : -e.deltaY)
+        : -e.deltaY;
+      offset += delta;
+      applyTransform();
+    }, { passive: false });
+
+    window.addEventListener('resize', measureHalfSpan, { passive: true });
+
+    loadRanking(currentPeriod);
+    requestAnimationFrame(stepStream);
   </script>
 </body>
 </html>
+```[cite: 15, 16, 17]
