@@ -20,6 +20,7 @@
       --purple: #d4b3ff;
       --border-thick: 3px solid #111111;
       --shadow-lg: 8px 8px 0 #111111;
+      --shadow-md: 5px 5px 0 #111111;
     }
 
     body {
@@ -27,38 +28,56 @@
       background: var(--bg);
       color: var(--black);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      gap: 20px;
+      padding: 20px;
       position: relative;
       overflow-x: hidden;
     }
 
-    .top-banner,
-    .launcher {
+    /* 기본(세로로 길거나 정사각형에 가까운 비율): 런처 위쪽, 순위 피드 아래쪽 */
+    .workspace-shell {
       width: 100%;
-      max-width: 820px;
+      max-width: 1280px;
+      min-height: calc(100vh - 40px);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(340px, 1fr);
+      gap: 22px;
+      align-items: start;
       position: relative;
       z-index: 1;
+    }
+
+    /* 가로로 긴 화면(와이드/데스크톱): 한쪽에 런처·배너 몰아 배치, 오른쪽에 순위 피드 */
+    @media (min-width: 960px) and (min-aspect-ratio: 115/100) {
+      .workspace-shell {
+        grid-template-columns: minmax(430px, 540px) minmax(380px, 1fr);
+        grid-template-rows: 1fr;
+        gap: 24px;
+        align-items: stretch;
+      }
+    }
+
+    .hub-column {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
     }
 
     .top-banner {
       background: #ffffff;
       border: var(--border-thick);
       box-shadow: var(--shadow-lg);
-      padding: 20px 24px;
-      text-align: center;
+      padding: 18px 20px;
+      text-align: left;
     }
 
     .top-meta-row {
       display: flex;
       align-items: center;
-      justify-content: center;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       flex-wrap: wrap;
     }
 
@@ -69,7 +88,7 @@
       background: var(--green);
       border: 2px solid var(--black);
       padding: 2px 10px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 900;
     }
 
@@ -78,49 +97,44 @@
       background: #f3efe6;
       border: 2px solid var(--black);
       padding: 2px 9px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 800;
     }
 
     .top-title {
-      font-size: 1.5rem;
+      font-size: 1.42rem;
       font-weight: 900;
       letter-spacing: -0.02em;
     }
 
     .top-sub {
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 600;
       color: #444444;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
     .launcher {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
     }
 
-    @media (max-width: 760px) {
-      .launcher { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    @media (max-width: 500px) {
+    @media (max-width: 480px) {
       .launcher { grid-template-columns: 1fr; }
     }
 
     .nav-btn {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 28px 16px;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 16px 16px;
       border: var(--border-thick);
-      box-shadow: 6px 6px 0 var(--black);
+      box-shadow: var(--shadow-md);
       text-decoration: none;
       color: var(--black);
-      text-align: center;
       background: #ffffff;
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -133,55 +147,264 @@
     .nav-btn.label { background: var(--purple); }
 
     .nav-btn:hover {
-      transform: translate(-4px, -4px);
-      box-shadow: 10px 10px 0 var(--black);
+      transform: translate(-3px, -3px);
+      box-shadow: 8px 8px 0 var(--black);
     }
 
     .nav-btn:active {
-      transform: translate(3px, 3px);
+      transform: translate(2px, 2px);
       box-shadow: 2px 2px 0 var(--black);
+    }
+
+    .nav-top-line {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
 
     .nav-tag {
       background: var(--black);
       color: #ffffff;
-      font-size: 0.74rem;
+      font-size: 0.68rem;
       font-weight: 900;
-      padding: 3px 9px;
+      padding: 2px 7px;
       letter-spacing: 0.04em;
-      transition: transform 0.15s ease;
     }
 
-    .nav-btn:hover .nav-tag {
-      transform: scale(1.06) rotate(-2deg);
+    .nav-shortcut {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      background: rgba(255, 255, 255, 0.82);
+      border: 2px solid var(--black);
     }
 
     .nav-title {
-      font-size: 1.25rem;
+      font-size: 1.12rem;
       font-weight: 900;
       letter-spacing: -0.02em;
     }
 
     .nav-desc {
-      font-size: 0.8rem;
+      font-size: 0.77rem;
       font-weight: 700;
       color: #222222;
-      line-height: 1.35;
+      line-height: 1.32;
     }
 
-    .nav-shortcut {
-      margin-top: 4px;
+    /* 순위 스트림 패널 (가로 넓은 화면: 우측 / 세로·정사각형 비율: 하단) */
+    .ranking-panel {
+      background: #ffffff;
+      border: var(--border-thick);
+      box-shadow: var(--shadow-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 320px;
+      overflow: hidden;
+    }
+
+    .ranking-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 3px solid var(--black);
+      padding-bottom: 10px;
+    }
+
+    .ranking-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ranking-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ranking-source-note {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #444444;
+    }
+
+    .period-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .period-tab {
+      background: #f3efe6;
+      color: var(--black);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .period-tab.is-active {
+      background: var(--yellow);
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--black);
+    }
+
+    .stream-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 230px;
+      max-height: 540px;
+      overflow: hidden;
+      background: #faf8f2;
+      border: 2px solid var(--black);
+      padding: 10px;
+    }
+
+    .stream-track {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      animation: streamScrollVertical 26s linear infinite;
+    }
+
+    /* 세로 공간이 좁은 화면에서는 가로 흐르는 카드 스트립도 지원 */
+    @media (max-width: 959px) and (max-aspect-ratio: 115/100) {
+      .stream-viewport {
+        min-height: 170px;
+        max-height: 210px;
+        display: flex;
+        align-items: center;
+      }
+      .stream-track {
+        flex-direction: row;
+        width: max-content;
+        animation: streamScrollHorizontal 32s linear infinite;
+      }
+      .rank-card {
+        width: 270px;
+        flex-shrink: 0;
+      }
+    }
+
+    .stream-viewport:hover .stream-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes streamScrollVertical {
+      0% { transform: translateY(0%); }
+      100% { transform: translateY(-50%); }
+    }
+
+    @keyframes streamScrollHorizontal {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .rank-card {
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rank-num {
+      min-width: 34px;
+      height: 34px;
+      background: var(--cyan);
+      border: 2px solid var(--black);
+      font-weight: 900;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rank-card:nth-child(odd) .rank-num {
+      background: var(--yellow);
+    }
+
+    .rank-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rank-book-title {
+      font-size: 0.92rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-book-sub {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #444444;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-tag {
+      background: #f3efe6;
+      border: 2px solid var(--black);
+      padding: 2px 7px;
       font-size: 0.7rem;
       font-weight: 800;
-      padding: 2px 8px;
-      background: rgba(255, 255, 255, 0.78);
+      white-space: nowrap;
+    }
+
+    .api-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .api-input {
+      flex: 1;
+      min-width: 180px;
       border: 2px solid var(--black);
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #fff;
+    }
+
+    .api-btn {
+      background: var(--green);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 900;
+      cursor: pointer;
     }
 
     .copyleft-footer {
-      margin-top: 4px;
-      font-size: 0.8rem;
-      font-weight: 800;
+      display: flex;
+      justify-content: flex-start;
+      margin-top: 2px;
     }
 
     .copyleft-badge {
@@ -193,6 +416,12 @@
       padding: 4px 12px;
       box-shadow: 3px 3px 0 var(--black);
       cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    @media print {
+      .ranking-panel, .copyleft-footer { display: none !important; }
     }
   </style>
 </head>
@@ -202,63 +431,106 @@
   <div class="custom-cursor" aria-hidden="true"></div>
   <div class="custom-cursor-ring" aria-hidden="true"></div>
 
-  <header class="top-banner anim-pop">
-    <div class="top-meta-row">
-      <span class="top-pill">
-        <span class="live-dot" aria-hidden="true"></span>
-        LibTEACHER+ v2.0
-      </span>
-      <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
+  <main class="workspace-shell">
+    <div class="hub-column">
+      <header class="top-banner anim-pop">
+        <div class="top-meta-row">
+          <span class="top-pill">
+            <span class="live-dot" aria-hidden="true"></span>
+            LibTEACHER+ v2.1
+          </span>
+          <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
+        </div>
+        <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
+        <p class="top-sub">작업 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~6 단축키 지원)</span></p>
+      </header>
+
+      <nav class="launcher anim-pop-delay" aria-label="작업 페이지 선택">
+        <a href="weeding.html" class="nav-btn weeding btn-shine" data-hotkey="1">
+          <div class="nav-top-line">
+            <span class="nav-tag">COLLECTION</span>
+            <span class="nav-shortcut">KEY [1]</span>
+          </div>
+          <span class="nav-title">장서 제적 관리</span>
+          <span class="nav-desc">제적 판별 · 7% 상한 · 폐기 사유서</span>
+        </a>
+        <a href="citation.html" class="nav-btn citation btn-shine" data-hotkey="2">
+          <div class="nav-top-line">
+            <span class="nav-tag">CITATION</span>
+            <span class="nav-shortcut">KEY [2]</span>
+          </div>
+          <span class="nav-title">출처·참고문헌 관리</span>
+          <span class="nav-desc">ISBN/DOI 조회 · 보고서 출처 표기</span>
+        </a>
+        <a href="acquisition.html" class="nav-btn acquisition btn-shine" data-hotkey="3">
+          <div class="nav-top-line">
+            <span class="nav-tag">ACQUISITION</span>
+            <span class="nav-shortcut">KEY [3]</span>
+          </div>
+          <span class="nav-title">수서·희망도서 검토</span>
+          <span class="nav-desc">중복·단가 판별 · 운영위 심의목록</span>
+        </a>
+        <a href="inventory.html" class="nav-btn inventory btn-shine" data-hotkey="4">
+          <div class="nav-top-line">
+            <span class="nav-tag">INVENTORY</span>
+            <span class="nav-shortcut">KEY [4]</span>
+          </div>
+          <span class="nav-title">장서점검·DLS 대조</span>
+          <span class="nav-desc">바코드 스캔 대조 · 분실·배가오류</span>
+        </a>
+        <a href="lesson.html" class="nav-btn lesson btn-shine" data-hotkey="5">
+          <div class="nav-top-line">
+            <span class="nav-tag">LESSON KIT</span>
+            <span class="nav-shortcut">KEY [5]</span>
+          </div>
+          <span class="nav-title">도서관 활용수업 키트</span>
+          <span class="nav-desc">교과연계 KDC · Big6/KWL 활동지</span>
+        </a>
+        <a href="label.html" class="nav-btn label btn-shine" data-hotkey="6">
+          <div class="nav-top-line">
+            <span class="nav-tag">LABEL &amp; SIGN</span>
+            <span class="nav-shortcut">KEY [6]</span>
+          </div>
+          <span class="nav-title">서가·청구기호 라벨</span>
+          <span class="nav-desc">KDC 안내판 조판 · A4 즉시 인쇄</span>
+        </a>
+      </nav>
+
+      <footer class="copyleft-footer anim-pop-delay" aria-label="카피레프트 표기">
+        <span class="copyleft-badge" id="copyleftBadge" title="5번 클릭하거나 'frog'를 입력해 보세요">
+          <span class="copyleft-symbol" aria-hidden="true">©</span>
+          <span>COPYLEFT 태양</span>
+        </span>
+      </footer>
     </div>
-    <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
-    <p class="top-sub">학교도서관 실무 및 수업 지원 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~6 단축키 지원)</span></p>
-  </header>
 
-  <nav class="launcher anim-pop-delay" aria-label="작업 페이지 선택">
-    <a href="weeding.html" class="nav-btn weeding btn-shine" data-hotkey="1">
-      <span class="nav-tag">COLLECTION</span>
-      <span class="nav-title">장서 제적 관리</span>
-      <span class="nav-desc">제적 판별 · 7% 상한<br>폐기 사유서 출력</span>
-      <span class="nav-shortcut">KEY [1]</span>
-    </a>
-    <a href="citation.html" class="nav-btn citation btn-shine" data-hotkey="2">
-      <span class="nav-tag">CITATION</span>
-      <span class="nav-title">출처·참고문헌 관리</span>
-      <span class="nav-desc">ISBN/DOI 조회<br>탐구보고서 출처 표기</span>
-      <span class="nav-shortcut">KEY [2]</span>
-    </a>
-    <a href="acquisition.html" class="nav-btn acquisition btn-shine" data-hotkey="3">
-      <span class="nav-tag">ACQUISITION</span>
-      <span class="nav-title">수서·희망도서 검토</span>
-      <span class="nav-desc">중복·품절 일괄 필터링<br>도서관운영위 심의목록</span>
-      <span class="nav-shortcut">KEY [3]</span>
-    </a>
-    <a href="inventory.html" class="nav-btn inventory btn-shine" data-hotkey="4">
-      <span class="nav-tag">INVENTORY</span>
-      <span class="nav-title">장서점검·DLS 대조</span>
-      <span class="nav-desc">바코드 스캔 파일 대조<br>분실 추정·배가오류 검출</span>
-      <span class="nav-shortcut">KEY [4]</span>
-    </a>
-    <a href="lesson.html" class="nav-btn lesson btn-shine" data-hotkey="5">
-      <span class="nav-tag">LESSON KIT</span>
-      <span class="nav-title">도서관 활용수업 키트</span>
-      <span class="nav-desc">교과연계 KDC 큐레이션<br>정보활용(Big6) 활동지</span>
-      <span class="nav-shortcut">KEY [5]</span>
-    </a>
-    <a href="label.html" class="nav-btn label btn-shine" data-hotkey="6">
-      <span class="nav-tag">LABEL &amp; SIGN</span>
-      <span class="nav-title">서가·청구기호 라벨</span>
-      <span class="nav-desc">KDC 주류 안내판 조판<br>별치기호·A4 즉시 인쇄</span>
-      <span class="nav-shortcut">KEY [6]</span>
-    </a>
-  </nav>
+    <aside class="ranking-panel anim-pop-delay" aria-label="도서 인기 및 대출 순위 스트림">
+      <div class="ranking-header">
+        <div class="ranking-title-wrap">
+          <h2 class="ranking-title">
+            <span>📚 도서 순위 스트림</span>
+            <span class="desk-tag" id="feedModeBadge">국중도·정보나루 기준 프리셋</span>
+          </h2>
+          <p class="ranking-source-note">마우스를 올리면 일시정지됩니다 · 도서관정보나루(data4library) 키 연동 지원</p>
+        </div>
+        <div class="period-tabs" role="tablist" aria-label="순위 기간 선택">
+          <button type="button" class="period-tab is-active" data-period="daily" onclick="switchPeriod('daily', this)">일간</button>
+          <button type="button" class="period-tab" data-period="weekly" onclick="switchPeriod('weekly', this)">주간</button>
+          <button type="button" class="period-tab" data-period="monthly" onclick="switchPeriod('monthly', this)">월간</button>
+          <button type="button" class="period-tab" data-period="steady" onclick="switchPeriod('steady', this)">스테디셀러</button>
+        </div>
+      </div>
 
-  <footer class="copyleft-footer anim-pop-delay" aria-label="카피레프트 표기">
-    <span class="copyleft-badge" id="copyleftBadge" title="5번 클릭하거나 'frog'를 입력해 보세요">
-      <span class="copyleft-symbol" aria-hidden="true">©</span>
-      <span>COPYLEFT 태양</span>
-    </span>
-  </footer>
+      <div class="api-bar">
+        <input type="text" id="d4lKeyInput" class="api-input" placeholder="도서관정보나루 인증키 입력 시 실시간 대출순위 연동 (선택)">
+        <button type="button" class="api-btn" onclick="fetchData4Library()">실시간 조회</button>
+      </div>
+
+      <div class="stream-viewport" id="streamViewport">
+        <div class="stream-track" id="streamTrack"></div>
+      </div>
+    </aside>
+  </main>
 
   <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite" style="display:none;">
     <div>🐸 <strong>개구리 사서 모드 발견!</strong> 오래된 장서는 정리하고, 튼튼한 출처만 남기는 중.</div>
@@ -279,24 +551,125 @@
 
     const params = new URLSearchParams(window.location.search);
     const targetPage = params.get('page');
-    const pageMap = {
-      weeding: 'weeding.html',
-      citation: 'citation.html',
-      acquisition: 'acquisition.html',
-      inventory: 'inventory.html',
-      lesson: 'lesson.html',
-      label: 'label.html'
-    };
-    if (targetPage && pageMap[targetPage]) {
-      window.location.replace(pageMap[targetPage]);
+    if (targetPage && routes[targetPage]) {
+      window.location.replace(routes[targetPage]);
     }
 
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (routes[e.key]) {
         window.location.href = routes[e.key];
       }
     });
+
+    const rankingSets = {
+      daily: [
+        { rank: 1, title: '소년이 온다', author: '한강', meta: '창비 · KDC 813.7', tag: '일간 대출·화제' },
+        { rank: 2, title: '모순', author: '양귀자', meta: '쓰다 · KDC 813.7', tag: '일간 대출·화제' },
+        { rank: 3, title: '초역 부처의 말', author: '코이케 류노스케', meta: '포레스트북스 · KDC 220', tag: '일간 추천' },
+        { rank: 4, title: '완전한 행복', author: '정유정', meta: '은행나무 · KDC 813.7', tag: '일간 대출·화제' },
+        { rank: 5, title: '물고기는 존재하지 않는다', author: '룰루 밀러', meta: '곰출판 · KDC 487', tag: '탐구 추천' },
+        { rank: 6, title: '어린 왕자', author: '앙투안 드 생텍쥐페리', meta: '열린책들 · KDC 863', tag: '일간 대출·화제' }
+      ],
+      weekly: [
+        { rank: 1, title: '채식주의자', author: '한강', meta: '창비 · KDC 813.7', tag: '주간 인기' },
+        { rank: 2, title: '작별하지 않는다', author: '한강', meta: '문학동네 · KDC 813.7', tag: '주간 인기' },
+        { rank: 3, title: '세이노의 가르침', author: '세이노', meta: '데이원 · KDC 199.1', tag: '주간 인기' },
+        { rank: 4, title: '도둑맞은 집중력', author: '요한 하리', meta: '어크로스 · KDC 331', tag: '주간 인기' },
+        { rank: 5, title: '팩트풀니스', author: '한스 로슬링', meta: '김영사 · KDC 301', tag: '교과 연계' },
+        { rank: 6, title: '불편한 편의점', author: '김호연', meta: '나무옆의자 · KDC 813.7', tag: '주간 인기' }
+      ],
+      monthly: [
+        { rank: 1, title: '총, 균, 쇠', author: '재레드 다이아몬드', meta: '문학사상 · KDC 909', tag: '월간 대출 상위' },
+        { rank: 2, title: '사피엔스', author: '유발 하라리', meta: '김영사 · KDC 909', tag: '월간 대출 상위' },
+        { rank: 3, title: '아몬드', author: '손원평', meta: '창비 · KDC 813.7', tag: '월간 대출 상위' },
+        { rank: 4, title: '정의란 무엇인가', author: '마이클 샌델', meta: '와이즈베리 · KDC 340', tag: '월간 대출 상위' },
+        { rank: 5, title: '이기적 유전자', author: '리처드 도킨스', meta: '을유문화사 · KDC 473', tag: '월간 대출 상위' },
+        { rank: 6, title: '코스모스', author: '칼 세이건', meta: '사이언스북스 · KDC 440', tag: '월간 대출 상위' }
+      ],
+      steady: [
+        { rank: 1, title: '데미안', author: '헤르만 헤세', meta: '민음사 · KDC 853', tag: '스테디셀러' },
+        { rank: 2, title: '1984', author: '조지 오웰', meta: '열린책들 · KDC 843', tag: '스테디셀러' },
+        { rank: 3, title: '호밀밭의 파수꾼', author: 'J. D. 샐린저', meta: '민음사 · KDC 843', tag: '스테디셀러' },
+        { rank: 4, title: '그리스 로마 신화', author: '이윤기', meta: '웅진지식하우스 · KDC 219', tag: '스테디셀러' },
+        { rank: 5, title: '난쟁이가 쏘아올린 작은 공', author: '조세희', meta: '이성과힘 · KDC 813.6', tag: '스테디셀러' },
+        { rank: 6, title: '설득의 심리학', author: '로버트 치알디니', meta: '21세기북스 · KDC 189', tag: '스테디셀러' }
+      ]
+    };
+
+    let currentPeriod = 'daily';
+
+    function renderStream(items) {
+      const track = document.getElementById('streamTrack');
+      const loopItems = [...items, ...items];
+      track.innerHTML = loopItems.map(item => `
+        <div class="rank-card">
+          <div class="rank-num">#${item.rank}</div>
+          <div class="rank-meta">
+            <div class="rank-book-title">${item.title}</div>
+            <div class="rank-book-sub">${item.author} · ${item.meta}</div>
+          </div>
+          <span class="rank-tag">${item.tag}</span>
+        </div>
+      `).join('');
+    }
+
+    function switchPeriod(period, btnEl) {
+      currentPeriod = period;
+      document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('is-active'));
+      if (btnEl) btnEl.classList.add('is-active');
+      renderStream(rankingSets[period] || rankingSets.daily);
+    }
+
+    async function fetchData4Library() {
+      const key = document.getElementById('d4lKeyInput').value.trim();
+      if (!key) {
+        if (window.showLibNotice) {
+          window.showLibNotice('도서관정보나루 인증키를 입력해 주세요.', 'info');
+        }
+        return;
+      }
+
+      const endDt = new Date();
+      const startDt = new Date();
+      const daysBack = currentPeriod === 'daily' ? 3 : currentPeriod === 'weekly' ? 7 : 30;
+      startDt.setDate(endDt.getDate() - daysBack);
+
+      const fmt = (d) => d.toISOString().slice(0, 10);
+      const url = `https://data4library.kr/api/loanItemSrch?authKey=${encodeURIComponent(key)}&startDt=${fmt(startDt)}&endDt=${fmt(endDt)}&pageNo=1&pageSize=10&format=json`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const docs = data?.response?.docs || [];
+        if (!docs.length) throw new Error('응답 항목 없음');
+
+        const mapped = docs.map((d, idx) => {
+          const b = d.doc || {};
+          return {
+            rank: Number(b.ranking || idx + 1),
+            title: b.bookname || '제목 미상',
+            author: b.authors || '저자 미상',
+            meta: `${b.publisher || '-'} · KDC ${b.class_no || '-'}`,
+            tag: `대출 ${b.loan_count || '-'}`
+          };
+        });
+
+        document.getElementById('feedModeBadge').textContent = '도서관정보나루 실시간 연동';
+        renderStream(mapped);
+        if (window.showLibNotice) {
+          window.showLibNotice('도서관정보나루 인기대출순위를 불러왔습니다.', 'success');
+        }
+      } catch (err) {
+        if (window.showLibNotice) {
+          window.showLibNotice('API 조회에 실패해 기본 순위 스트림을 유지합니다.', 'warn');
+        }
+      }
+    }
+
+    renderStream(rankingSets.daily);
   </script>
 </body>
 </html>
