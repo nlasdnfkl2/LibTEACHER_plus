@@ -9,6 +9,19 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    :root {
+      --bg: #f8f6f0;
+      --black: #111111;
+      --yellow: #ffe666;
+      --cyan: #7ce7ff;
+      --green: #9bf685;
+      --pink: #ffa6c9;
+      --orange: #ffb36b;
+      --purple: #d4b3ff;
+      --border-thick: 3px solid #111111;
+      --shadow-lg: 8px 8px 0 #111111;
+    }
+
     body {
       font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
       background: var(--bg);
@@ -27,7 +40,7 @@
     .top-banner,
     .launcher {
       width: 100%;
-      max-width: 680px;
+      max-width: 820px;
       position: relative;
       z-index: 1;
     }
@@ -70,7 +83,7 @@
     }
 
     .top-title {
-      font-size: 1.45rem;
+      font-size: 1.5rem;
       font-weight: 900;
       letter-spacing: -0.02em;
     }
@@ -84,11 +97,15 @@
 
     .launcher {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
     }
 
-    @media (max-width: 580px) {
+    @media (max-width: 760px) {
+      .launcher { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 500px) {
       .launcher { grid-template-columns: 1fr; }
     }
 
@@ -97,37 +114,40 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 36px 20px;
+      gap: 8px;
+      padding: 28px 16px;
       border: var(--border-thick);
-      box-shadow: 8px 8px 0 var(--black);
+      box-shadow: 6px 6px 0 var(--black);
       text-decoration: none;
       color: var(--black);
       text-align: center;
+      background: #ffffff;
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .nav-btn.weeding { background: var(--yellow); }
     .nav-btn.citation { background: var(--cyan); }
-    .nav-btn.acquisition { background: #ff9ebb; } /* 수서·희망도서 확장용 */
-    .nav-btn.lesson { background: #b8f28c; }      /* 도서관 활용수업 확장용 */
+    .nav-btn.acquisition { background: var(--pink); }
+    .nav-btn.inventory { background: var(--orange); }
+    .nav-btn.lesson { background: var(--green); }
+    .nav-btn.label { background: var(--purple); }
 
     .nav-btn:hover {
       transform: translate(-4px, -4px);
-      box-shadow: 12px 12px 0 var(--black);
+      box-shadow: 10px 10px 0 var(--black);
     }
 
     .nav-btn:active {
       transform: translate(3px, 3px);
-      box-shadow: 3px 3px 0 var(--black);
+      box-shadow: 2px 2px 0 var(--black);
     }
 
     .nav-tag {
       background: var(--black);
       color: #ffffff;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 900;
-      padding: 3px 10px;
+      padding: 3px 9px;
       letter-spacing: 0.04em;
       transition: transform 0.15s ease;
     }
@@ -137,23 +157,42 @@
     }
 
     .nav-title {
-      font-size: 1.45rem;
+      font-size: 1.25rem;
       font-weight: 900;
+      letter-spacing: -0.02em;
     }
 
     .nav-desc {
-      font-size: 0.84rem;
+      font-size: 0.8rem;
       font-weight: 700;
       color: #222222;
+      line-height: 1.35;
     }
 
     .nav-shortcut {
       margin-top: 4px;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 800;
       padding: 2px 8px;
-      background: rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.78);
       border: 2px solid var(--black);
+    }
+
+    .copyleft-footer {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .copyleft-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 2px solid var(--black);
+      padding: 4px 12px;
+      box-shadow: 3px 3px 0 var(--black);
+      cursor: pointer;
     }
   </style>
 </head>
@@ -169,24 +208,48 @@
         <span class="live-dot" aria-hidden="true"></span>
         LibTEACHER+ v2.0
       </span>
-      <span class="desk-tag">KDC/DDC · 제적 7% 상한 · 수서·수업 · 참고문헌</span>
+      <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
     </div>
     <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
-    <p class="top-sub">학교도서관 실무 및 수업 지원 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~2 단축키 지원)</span></p>
+    <p class="top-sub">학교도서관 실무 및 수업 지원 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~6 단축키 지원)</span></p>
   </header>
 
   <nav class="launcher anim-pop-delay" aria-label="작업 페이지 선택">
     <a href="weeding.html" class="nav-btn weeding btn-shine" data-hotkey="1">
       <span class="nav-tag">COLLECTION</span>
       <span class="nav-title">장서 제적 관리</span>
-      <span class="nav-desc">제적 판별 · 7% 상한 · 폐기 사유서 출력</span>
+      <span class="nav-desc">제적 판별 · 7% 상한<br>폐기 사유서 출력</span>
       <span class="nav-shortcut">KEY [1]</span>
     </a>
     <a href="citation.html" class="nav-btn citation btn-shine" data-hotkey="2">
       <span class="nav-tag">CITATION</span>
       <span class="nav-title">출처·참고문헌 관리</span>
-      <span class="nav-desc">ISBN/DOI 조회 · 학생 탐구보고서 출처 표기</span>
+      <span class="nav-desc">ISBN/DOI 조회<br>탐구보고서 출처 표기</span>
       <span class="nav-shortcut">KEY [2]</span>
+    </a>
+    <a href="acquisition.html" class="nav-btn acquisition btn-shine" data-hotkey="3">
+      <span class="nav-tag">ACQUISITION</span>
+      <span class="nav-title">수서·희망도서 검토</span>
+      <span class="nav-desc">중복·품절 일괄 필터링<br>도서관운영위 심의목록</span>
+      <span class="nav-shortcut">KEY [3]</span>
+    </a>
+    <a href="inventory.html" class="nav-btn inventory btn-shine" data-hotkey="4">
+      <span class="nav-tag">INVENTORY</span>
+      <span class="nav-title">장서점검·DLS 대조</span>
+      <span class="nav-desc">바코드 스캔 파일 대조<br>분실 추정·배가오류 검출</span>
+      <span class="nav-shortcut">KEY [4]</span>
+    </a>
+    <a href="lesson.html" class="nav-btn lesson btn-shine" data-hotkey="5">
+      <span class="nav-tag">LESSON KIT</span>
+      <span class="nav-title">도서관 활용수업 키트</span>
+      <span class="nav-desc">교과연계 KDC 큐레이션<br>정보활용(Big6) 활동지</span>
+      <span class="nav-shortcut">KEY [5]</span>
+    </a>
+    <a href="label.html" class="nav-btn label btn-shine" data-hotkey="6">
+      <span class="nav-tag">LABEL &amp; SIGN</span>
+      <span class="nav-title">서가·청구기호 라벨</span>
+      <span class="nav-desc">KDC 주류 안내판 조판<br>별치기호·A4 즉시 인쇄</span>
+      <span class="nav-shortcut">KEY [6]</span>
     </a>
   </nav>
 
@@ -197,7 +260,7 @@
     </span>
   </footer>
 
-  <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite">
+  <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite" style="display:none;">
     <div>🐸 <strong>개구리 사서 모드 발견!</strong> 오래된 장서는 정리하고, 튼튼한 출처만 남기는 중.</div>
     <span class="frog-ascii">  @..@       (o  o)
  ( >__< )     ^^  ^^   개굴!</span>
@@ -205,18 +268,34 @@
 
   <script src="common.js"></script>
   <script>
+    const routes = {
+      '1': 'weeding.html',
+      '2': 'citation.html',
+      '3': 'acquisition.html',
+      '4': 'inventory.html',
+      '5': 'lesson.html',
+      '6': 'label.html'
+    };
+
     const params = new URLSearchParams(window.location.search);
     const targetPage = params.get('page');
-    if (targetPage === 'weeding') {
-      window.location.replace('weeding.html');
-    } else if (targetPage === 'citation') {
-      window.location.replace('citation.html');
+    const pageMap = {
+      weeding: 'weeding.html',
+      citation: 'citation.html',
+      acquisition: 'acquisition.html',
+      inventory: 'inventory.html',
+      lesson: 'lesson.html',
+      label: 'label.html'
+    };
+    if (targetPage && pageMap[targetPage]) {
+      window.location.replace(pageMap[targetPage]);
     }
 
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === '1') window.location.href = 'weeding.html';
-      if (e.key === '2') window.location.href = 'citation.html';
+      if (routes[e.key]) {
+        window.location.href = routes[e.key];
+      }
     });
   </script>
 </body>
