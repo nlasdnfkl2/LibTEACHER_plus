@@ -473,14 +473,14 @@
       </footer>
     </div>
 
-    <aside class="ranking-panel anim-pop-delay" aria-label="도서 인기 및 대출 순위 스트림">
+    <aside class="ranking-panel anim-pop-delay" aria-label="국내 도서 인기 및 대출 순위 스트림">
       <div class="ranking-header">
         <div class="ranking-title-wrap">
           <h2 class="ranking-title">
-            <span>📚 도서 순위 스트림 (최대 50위)</span>
+            <span>📚 국내 도서 순위 스트림 (최대 50위)</span>
             <span class="desk-tag" id="feedModeBadge">자동 조회 중</span>
           </h2>
-          <p class="ranking-source-note">1순위 정보나루 API → 2순위 공개 도서 정보 자동 조회 · 드래그·휠 스크롤 · 호버 일시정지</p>
+          <p class="ranking-source-note">국내 한정 · 1순위 정보나루 API → 2순위 국내 공개 도서 정보 · 드래그·휠 스크롤 · 호버 일시정지</p>
         </div>
         <div class="period-tabs" role="tablist" aria-label="순위 기간 선택">
           <button type="button" class="period-tab is-active" data-period="daily" onclick="switchPeriod('daily', this)">일간</button>
@@ -584,7 +584,7 @@
       badgeEl.textContent = '조회 오류';
       track.innerHTML = `
         <div class="stream-error-box">
-          <strong>[오류] 도서 순위 데이터를 불러오지 못했습니다.</strong><br>
+          <strong>[오류] 국내 도서 순위 데이터를 불러오지 못했습니다.</strong><br>
           ${message}
         </div>
       `;
@@ -610,10 +610,11 @@
       });
     }
 
-    async function fetchPrimaryData4Library(period) {
+    // 1순위: 도서관정보나루 인기대출도서(국내 공공도서관 집계)
+    async function fetchPrimaryDomesticData4Library(period) {
       const endDt = new Date();
       const startDt = new Date();
-      const daysBack = period === 'daily' ? 3 : period === 'weekly' ? 7 : period === 'monthly' ? 30 : 120;
+      const daysBack = period === 'daily' ? 3 : period === 'weekly' ? 7 : period === 'monthly' ? 30 : 180;
       startDt.setDate(endDt.getDate() - daysBack);
       const fmt = (d) => d.toISOString().slice(0, 10);
 
@@ -628,7 +629,7 @@
       }
       const docs = data?.response?.docs || [];
       if (!Array.isArray(docs) || docs.length === 0) {
-        throw new Error('정보나루 응답 도서 목록이 비어 있습니다.');
+        throw new Error('정보나루 응답 국내 도서 목록이 비어 있습니다.');
       }
 
       return docs.slice(0, TARGET_LIMIT).map((entry, idx) => {
@@ -638,23 +639,24 @@
           title: b.bookname || '제목 정보 없음',
           author: b.authors || '저자 정보 없음',
           meta: `${b.publisher || '출판사 미상'} · KDC ${b.class_no || '-'}`,
-          tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '정보나루'
+          tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '국내 정보나루'
         };
       });
     }
 
-    async function fetchSecondaryPublicBooks(period) {
-      const queryByPeriod = {
-        daily: 'subject:fiction',
-        weekly: 'subject:science',
-        monthly: 'subject:history',
-        steady: 'subject:philosophy'
+    // 2순위: 국내(한국어) 공개 도서 정보 조회
+    async function fetchSecondaryDomesticPublicBooks(period) {
+      const domesticQueryByPeriod = {
+        daily: '한국 소설',
+        weekly: '한국 과학',
+        monthly: '한국 역사',
+        steady: '한국 인문 교양'
       };
-      const q = encodeURIComponent(queryByPeriod[period] || 'subject:literature');
+      const q = encodeURIComponent(domesticQueryByPeriod[period] || '한국 도서');
 
-      // 2순위-A: Open Library 공개 검색 API (인증키 불필요)
+      // 2순위-A: Open Library 한국어/국내 도서 검색
       try {
-        const olUrl = `https://openlibrary.org/search.json?q=${q}&limit=${TARGET_LIMIT}`;
+        const olUrl = `https://openlibrary.org/search.json?q=${q}&lang=kor&limit=${TARGET_LIMIT}`;
         const olRes = await fetch(olUrl);
         if (olRes.ok) {
           const olData = await olRes.json();
@@ -673,25 +675,25 @@
                 title: d.title || '제목 정보 없음',
                 author: authors,
                 meta: `${pub}${year}`,
-                tag: '공개서지(OL)'
+                tag: '국내공개(OL)'
               };
             });
           }
         }
       } catch (_) {
-        // 다음 공개 엔드포인트로 진행
+        // 다음 국내 공개 엔드포인트로 진행
       }
 
-      // 2순위-B: Google Books 공개 도서 API (인증키 불필요)
-      const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=40&printType=books`;
+      // 2순위-B: Google Books 한국어(`langRestrict=ko`) 도서 검색
+      const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=ko&printType=books&maxResults=40`;
       const gbRes = await fetch(gbUrl);
       if (!gbRes.ok) {
-        throw new Error(`공개 서지 조회 실패(HTTP ${gbRes.status})`);
+        throw new Error(`국내 공개 서지 조회 실패(HTTP ${gbRes.status})`);
       }
       const gbData = await gbRes.json();
       const items = Array.isArray(gbData?.items) ? gbData.items : [];
       if (items.length === 0) {
-        throw new Error('공개 서지 검색 결과가 없습니다.');
+        throw new Error('국내 공개 도서 검색 결과가 없습니다.');
       }
 
       return items.slice(0, TARGET_LIMIT).map((item, idx) => {
@@ -706,7 +708,7 @@
           title: info.title || '제목 정보 없음',
           author: authors,
           meta: `${pub}${year}`,
-          tag: '공개서지(GB)'
+          tag: '국내공개(GB)'
         };
       });
     }
@@ -714,13 +716,13 @@
     async function loadRanking(period) {
       autoScrollEnabled = false;
       track.style.transform = 'translate3d(0, 0, 0)';
-      badgeEl.textContent = '1순위 정보나루 조회 중...';
+      badgeEl.textContent = '1순위 국내 정보나루 조회 중...';
       track.innerHTML = `
         <div class="rank-card">
           <div class="rank-num">...</div>
           <div class="rank-meta">
-            <div class="rank-book-title">도서 순위를 자동으로 불러오는 중입니다</div>
-            <div class="rank-book-sub">1순위: 도서관정보나루 API → 2순위: 공개 도서 정보</div>
+            <div class="rank-book-title">국내 도서 순위를 자동으로 불러오는 중입니다</div>
+            <div class="rank-book-sub">1순위: 도서관정보나루 API → 2순위: 국내 공개 도서 정보</div>
           </div>
           <span class="rank-tag">조회 중</span>
         </div>
@@ -728,21 +730,21 @@
 
       let primaryError = null;
       try {
-        const primaryItems = await fetchPrimaryData4Library(period);
-        renderItems(primaryItems, `정보나루 1순위 (${primaryItems.length}건)`, true);
+        const primaryItems = await fetchPrimaryDomesticData4Library(period);
+        renderItems(primaryItems, `국내 정보나루 1순위 (${primaryItems.length}건)`, true);
         return;
       } catch (err) {
         primaryError = err;
       }
 
-      badgeEl.textContent = '2순위 공개 정보 조회 중...';
+      badgeEl.textContent = '2순위 국내 공개 정보 조회 중...';
       try {
-        const secondaryItems = await fetchSecondaryPublicBooks(period);
-        renderItems(secondaryItems, `공개 서지 2순위 (${secondaryItems.length}건)`, true);
+        const secondaryItems = await fetchSecondaryDomesticPublicBooks(period);
+        renderItems(secondaryItems, `국내 공개 2순위 (${secondaryItems.length}건)`, true);
       } catch (secondaryErr) {
         const reason1 = primaryError && primaryError.message ? primaryError.message : '1순위 조회 실패';
         const reason2 = secondaryErr && secondaryErr.message ? secondaryErr.message : '2순위 조회 실패';
-        renderError(`1순위(도서관정보나루): ${reason1}<br>2순위(공개 도서 정보): ${reason2}`);
+        renderError(`1순위(도서관정보나루): ${reason1}<br>2순위(국내 공개 도서 정보): ${reason2}`);
       }
     }
 
@@ -821,4 +823,3 @@
   </script>
 </body>
 </html>
-```[cite: 15, 16, 17]
