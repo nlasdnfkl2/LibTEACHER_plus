@@ -14,6 +14,7 @@
       --green: #9bf685;
       --yellow: #ffe666;
       --cyan: #7ce7ff;
+      --pink: #ffb3e6;
       --border: 3px solid #111111;
       --shadow: 6px 6px 0 #111111;
     }
@@ -49,9 +50,17 @@
       cursor: pointer;
       text-decoration: none;
       color: var(--black);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
     }
     .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
     .btn.primary { background: var(--yellow); }
+    .btn.cyan { background: var(--cyan); }
+    .btn.active-edit { background: var(--pink); }
+
     .form-card {
       background: #fff;
       border: var(--border);
@@ -70,13 +79,51 @@
       font-family: inherit;
       font-size: 0.9rem;
       font-weight: 700;
+      background: #fff;
     }
+
+    .action-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      padding-top: 4px;
+    }
+
+    .edit-banner {
+      display: none;
+      background: var(--pink);
+      border: 2px solid var(--black);
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .edit-banner.show { display: flex; }
+
     .worksheet {
       background: #ffffff;
       border: var(--border);
       box-shadow: var(--shadow);
       padding: 32px;
+      transition: outline 0.15s ease;
     }
+    .worksheet.is-editing {
+      outline: 3px dashed #111111;
+      outline-offset: 4px;
+      background: #fffdf7;
+    }
+    .worksheet.is-editing [contenteditable="true"]:focus {
+      outline: 2px solid #111111;
+      background: #fff6cc;
+      border-radius: 2px;
+    }
+
     .ws-header {
       border-bottom: 3px solid var(--black);
       padding-bottom: 14px;
@@ -107,10 +154,39 @@
       border-top: 1px dashed #888;
       margin-top: 8px;
     }
+
+    .toast-guide {
+      display: none;
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      max-width: 380px;
+      background: #fff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      z-index: 9999;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+    .toast-guide.show { display: block; }
+    .toast-guide strong { display: block; font-size: 0.92rem; margin-bottom: 6px; }
+    .toast-guide .toast-actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
     @media print {
-      .no-print { display: none !important; }
-      body { padding: 0; background: #fff; }
-      .worksheet { box-shadow: none; border: 2px solid #000; }
+      .no-print, .edit-banner, .toast-guide { display: none !important; }
+      body { padding: 0; background: #fff; max-width: none; }
+      .worksheet {
+        box-shadow: none;
+        border: 2px solid #000;
+        outline: none !important;
+        background: #fff !important;
+      }
     }
   </style>
 </head>
@@ -155,16 +231,37 @@
       수업 주제 / 단원명
       <input type="text" id="topicInput" value="기후위기와 지속가능한 미래" oninput="renderWorksheet()">
     </label>
-    <div style="grid-column: 1 / -1; display:flex; gap:10px; justify-content:flex-end;">
-      <button class="btn primary" onclick="window.print()">🖨️ 학생용 활동지 즉시 인쇄 (A4)</button>
+
+    <div class="action-bar">
+      <button type="button" class="btn" id="editToggleBtn" onclick="toggleWebEdit()">✏️ 웹에서 편집하기</button>
+      <button type="button" class="btn cyan" onclick="openInGoogleDocs()">📄 구글 문서로 열기</button>
+      <button type="button" class="btn" onclick="downloadPdf()">⬇️ PDF 다운로드</button>
+      <button type="button" class="btn primary" onclick="printWorksheet()">🖨️ 인쇄 (A4)</button>
     </div>
   </section>
 
+  <div class="edit-banner no-print" id="editBanner">
+    <span>✏️ 웹 편집 모드 활성화됨 — 활동지 텍스트(제목, 안내, 단계별 설명 등)를 클릭해 직접 수정할 수 있습니다.</span>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="resetEditedWorksheet()">원래대로 되돌리기</button>
+      <button type="button" class="btn primary" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleWebEdit(false)">편집 완료</button>
+    </div>
+  </div>
+
   <article class="worksheet" id="worksheetArea"></article>
+
+  <div class="toast-guide no-print" id="gdocsToast">
+    <strong>📄 구글 문서로 열기 파일 생성 완료</strong>
+    <p>활동지 문서 파일(<code>.doc</code>)이 다운로드되었습니다. 구글 드라이브(drive.google.com)에 업로드한 뒤 <strong>[연결 앱 → Google 문서]</strong>로 열면 바로 공동편집·수정할 수 있습니다.</p>
+    <div class="toast-actions">
+      <a href="https://docs.google.com" target="_blank" rel="noopener noreferrer" class="btn primary" style="padding:5px 10px; font-size:0.78rem;">Google 문서 열기 ↗</a>
+      <button type="button" class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="closeGdocsToast()">닫기</button>
+    </div>
+  </div>
 
   <script src="common.js"></script>
   <script>
-    const UNIVERSAL_KDC_GUIDE = '000 총류 · 100 철학 · 200 종교 · 300 사회과학 · 400 자연과학 · 500 기술과학 · 600 예술 · 700 언어 · 800 문학 · 900 역사 (탐구 주제와 연결되는 청구기호 서가·참고도서·연속간행물을 폭넓게 탐색)';
+    const UNIVERSAL_KDC_GUIDE = '000 총류 · 100 철학 · 200 종교 · 300 사회과학 · 400 자연과학 · 500 기술과학 · 600 예술 · 700 언어 · 800 문학 · 900 역사 (탐구 주제와 연결되는 KDC 분류 번호와 서가·참고도서·연속간행물을 확인해 탐색하세요)';
 
     const kdcGuide = {
       '국어': UNIVERSAL_KDC_GUIDE,
@@ -177,7 +274,7 @@
     const models = {
       'Big6': [
         { title: '1단계. 과제 정의 (Task Definition)', desc: '탐구 주제를 핵심 질문(연구 질문) 1~2개로 구체화하고, 필요한 정보의 범위를 정합니다.' },
-        { title: '2단계. 정보 탐색 전략 (Information Seeking)', desc: '도서관 DLS 검색대에서 추천 KDC 청구기호 서가와 학술 DB(RISS/DBpia) 키워드를 선정합니다.' },
+        { title: '2단계. 정보 탐색 전략 (Information Seeking)', desc: '도서관 DLS 검색대에서 KDC 안내에 따른 청구기호 서가와 학술 DB(RISS/DBpia) 키워드를 선정합니다.' },
         { title: '3단계. 자료의 소재 확인 및 접근 (Location & Access)', desc: '서가에서 직접 찾은 단행본 2권 이상과 신뢰할 수 있는 온라인 자료 1건 이상의 서지정보를 기록합니다.' },
         { title: '4단계. 정보의 이용 (Use of Information)', desc: '자료에서 핵심 근거를 발췌·요약하고, 내 생각과 인용 내용을 구분하여 정리합니다.' },
         { title: '5단계. 종합 및 표현 (Synthesis) + 출처 표기', desc: '수집한 근거를 종합해 결론을 도출하고, LibTEACHER+ 출처 관리 도구 양식에 맞춰 참고문헌을 작성합니다.' },
@@ -186,7 +283,7 @@
       'KWL': [
         { title: 'K (Know) - 이미 알고 있는 내용', desc: '탐구 주제와 관련해 내가 기존에 알고 있던 배경지식과 선입견을 적어봅니다.' },
         { title: 'W (Want to know) - 알고 싶은 질문', desc: '도서관 자료를 통해 해결하고 싶은 핵심 탐구 질문을 3가지 작성합니다.' },
-        { title: 'L (Learned) - 도서관 자료로 새롭게 알게 된 사실 & 출처', desc: '추천 KDC 서가 도서를 읽고 찾은 해답과 반드시 도서명·저자·출판년·쪽수를 함께 기록합니다.' }
+        { title: 'L (Learned) - 도서관 자료로 새롭게 알게 된 사실 & 출처', desc: 'KDC 안내를 바탕으로 찾은 도서를 읽고 알게 된 내용과 도서명·저자·출판년·쪽수를 함께 기록합니다.' }
       ],
       'CRAAP': [
         { title: 'C (Currency · 최신성) & R (Relevance · 관련성)', desc: '자료의 발행연도가 주제를 다루기에 적절한가? 내 탐구 질문과 직접적인 관련이 있는가?' },
@@ -195,15 +292,42 @@
       ]
     };
 
+    let isWebEditing = false;
+
+    function applyEditableState() {
+      const ws = document.getElementById('worksheetArea');
+      const banner = document.getElementById('editBanner');
+      const btn = document.getElementById('editToggleBtn');
+
+      const targets = ws.querySelectorAll('.ws-header > div, .ws-meta, .kdc-box, .step-box h3, .step-box p, .ws-footer-note');
+      targets.forEach(el => {
+        el.contentEditable = isWebEditing ? 'true' : 'false';
+      });
+
+      ws.classList.toggle('is-editing', isWebEditing);
+      banner.classList.toggle('show', isWebEditing);
+      btn.classList.toggle('active-edit', isWebEditing);
+      btn.textContent = isWebEditing ? '✅ 편집 중 (종료하기)' : '✏️ 웹에서 편집하기';
+    }
+
+    function toggleWebEdit(forceState) {
+      isWebEditing = typeof forceState === 'boolean' ? forceState : !isWebEditing;
+      applyEditableState();
+    }
+
+    function resetEditedWorksheet() {
+      renderWorksheet();
+    }
+
     function renderWorksheet() {
       const subj = document.getElementById('subjectSelect').value;
       const model = document.getElementById('modelSelect').value;
-      const topic = document.getElementById('topicInput').value || '자유 탐구 주제';
+      const topic = document.getElementById('topicInput').value.trim() || '자유 탐구 주제';
 
       const stepsHtml = models[model].map(s => `
         <div class="step-box">
-          <h3>${s.title}</h3>
-          <p style="font-size:0.84rem; color:#333;">${s.desc}</p>
+          <h3>${escapeHtml(s.title)}</h3>
+          <p style="font-size:0.84rem; color:#333;">${escapeHtml(s.desc)}</p>
           <div class="write-lines"></div>
         </div>
       `).join('');
@@ -211,19 +335,96 @@
       document.getElementById('worksheetArea').innerHTML = `
         <div class="ws-header">
           <div>
-            <div style="font-size:0.8rem; font-weight:800; margin-bottom:4px;">[학교도서관 활용수업 활동지 · ${subj}과 연계]</div>
-            <div class="ws-title">주제: ${topic}</div>
+            <div style="font-size:0.8rem; font-weight:800; margin-bottom:4px;">[학교도서관 활용수업 활동지 · ${escapeHtml(subj)}과 연계]</div>
+            <div class="ws-title">주제: ${escapeHtml(topic)}</div>
           </div>
           <div class="ws-meta">학년 반 번호: ______학년 ____반 ____번 &nbsp;|&nbsp; 이름: ______________</div>
         </div>
         <div class="kdc-box">
-          <strong>📚 추천 탐색 서가 (KDC 한국십진분류표 가이드):</strong> ${kdcGuide[subj]}
+          <strong>📚 KDC 안내:</strong> ${escapeHtml(kdcGuide[subj])}
         </div>
         ${stepsHtml}
-        <div style="font-size:0.78rem; color:#444; margin-top:12px; text-align:right;">
+        <div class="ws-footer-note" style="font-size:0.78rem; color:#444; margin-top:12px; text-align:right;">
 - 참고문헌 표기 시 <strong>LibTEACHER+ 출처·참고문헌 관리</strong> 도구를 활용해 APA / 한국문헌정보학회 양식을 준수하세요.
         </div>
       `;
+
+      applyEditableState();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getSanitizedWorksheetHtml() {
+      const clone = document.getElementById('worksheetArea').cloneNode(true);
+      clone.classList.remove('is-editing');
+      clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+      return clone.innerHTML;
+    }
+
+    function getFileBaseName() {
+      const topic = (document.getElementById('topicInput').value || '활동지')
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, '_');
+      return `도서관_활용수업_활동지_${topic}`;
+    }
+
+    function printWorksheet() {
+      window.print();
+    }
+
+    function downloadPdf() {
+      // 브라우저 인쇄 대화상자에서 'PDF로 저장'을 선택해 고화질 벡터 PDF로 저장합니다.
+      window.print();
+    }
+
+    function openInGoogleDocs() {
+      const topic = (document.getElementById('topicInput').value || '활동지').trim();
+      const bodyHtml = getSanitizedWorksheetHtml();
+
+      const wordCompatibleHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8">
+          <title>${escapeHtml(topic)}</title>
+          <style>
+            body { font-family: "Pretendard", "Malgun Gothic", sans-serif; color: #111111; line-height: 1.5; }
+            .ws-header { border-bottom: 2px solid #111111; padding-bottom: 10px; margin-bottom: 14px; }
+            .ws-title { font-size: 18pt; font-weight: bold; }
+            .kdc-box { background: #f3efe6; border: 1px solid #111111; padding: 10px 12px; margin-bottom: 14px; font-size: 10pt; }
+            .step-box { border: 1px solid #111111; padding: 10px 12px; margin-bottom: 10px; }
+            .step-box h3 { font-size: 11pt; margin-bottom: 4px; }
+            .write-lines { height: 48px; border-top: 1px dashed #888888; margin-top: 8px; }
+          </style>
+        </head>
+        <body>${bodyHtml}</body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', wordCompatibleHtml], {
+        type: 'application/msword;charset=utf-8'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${getFileBaseName()}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      document.getElementById('gdocsToast').classList.add('show');
+    }
+
+    function closeGdocsToast() {
+      document.getElementById('gdocsToast').classList.remove('show');
     }
 
     renderWorksheet();
