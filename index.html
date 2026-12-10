@@ -442,10 +442,7 @@
       }
     }
 
-    async function enterGuestMode() {
-      try {
-        await callApi('login', { mode: 'guest' });
-      } catch (_) {}
+    function enterGuestMode() {
       saveSessionAndGoMain({
         mode: 'guest',
         canSave: false,
