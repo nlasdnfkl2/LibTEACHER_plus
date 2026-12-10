@@ -49,6 +49,7 @@
     .brutal-badge.sky { background: var(--cyan); }
     .brutal-badge.green { background: var(--green); }
     .brutal-badge.pink { background: var(--pink); color: #ffffff; }
+    .brutal-badge.purple { background: var(--purple, #d4b3ff); }
     .hero-title { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 6px; }
     .hero-desc { font-size: 0.95rem; font-weight: 500; color: var(--ink-muted); }
     .brutal-card {
@@ -75,19 +76,21 @@
     }
     .check-label { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; font-weight: 700; margin-top: 10px; cursor: pointer; }
     .check-label input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--black); cursor: pointer; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; align-items: center; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 18px;
       border: var(--border); box-shadow: var(--shadow-md); background: var(--bg-card); color: var(--black);
       font-family: inherit; font-size: 0.92rem; font-weight: 800; cursor: pointer; border-radius: 0;
       transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
-    .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0px #111111; }
-    .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0px #111111; }
+    .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0px #111111; }
+    .btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0px #111111; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-yellow { background: var(--yellow); }
     .btn-sky { background: var(--cyan); }
     .btn-green { background: var(--green); }
     .btn-pink { background: var(--pink); color: #ffffff; }
+    .btn-purple { background: var(--purple, #d4b3ff); }
     .btn-sm { padding: 7px 12px; font-size: 0.82rem; box-shadow: var(--shadow-sm); }
     .dropzone {
       border: 3px dashed var(--black); background: var(--bg-subtle); padding: 24px 20px;
@@ -199,9 +202,10 @@
     <div class="topbar-brand">
       <span class="brand-chip">LIB-TEACHER</span>
       <span class="brutal-badge">01 · 장서관리</span>
+      <span class="brutal-badge purple" id="db-sync-status">DB 상태 확인 중...</span>
     </div>
     <nav class="nav-links" aria-label="페이지 이동">
-      <a href="index.html" class="nav-link-btn">입장 페이지</a>
+      <a href="main.html" class="nav-link-btn">작업실 홈</a>
       <a href="weeding.html" class="nav-link-btn active">장서관리</a>
       <a href="citation.html" class="nav-link-btn alt">출처 관리 →</a>
     </nav>
@@ -212,17 +216,21 @@
       <span class="brutal-badge">도서관법 시행령 7% 상한 대조</span>
       <span class="brutal-badge green">커스텀 시트 직접 편집</span>
       <span class="brutal-badge sky">특별 도서(폐기 X) 보호</span>
+      <span class="brutal-badge purple">개인 계정 DB 반영 지원</span>
     </div>
     <h1 class="hero-title">학교도서관 장서 제적(폐기) 판별 및 사유서</h1>
     <p class="hero-desc">
-      웹 시트에서 직접 입력하거나 파일을 업로드해 셀 단위로 수정하고, 특별 도서(폐기 제외)를 지정해 사유서를 산출합니다.
+      웹 시트에서 직접 입력하거나 파일을 업로드해 셀 단위로 수정하고, 특별 도서(폐기 제외)를 지정해 사유서를 산출·DB에 반영합니다.
     </p>
   </section>
 
   <section class="brutal-card anim-pop-delay" id="upload-card">
     <div class="card-header">
       <h2 class="card-title">1. 장서 통계 업로드 및 커스텀 시트 직접 입력·수정</h2>
-      <span class="brutal-badge sky">CSV · XLSX · 직접 편집 시트</span>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="brutal-badge sky">CSV · XLSX · 직접 편집 시트</span>
+        <button type="button" class="btn btn-purple btn-sm" id="btn-sync-db-top">DB 반영</button>
+      </div>
     </div>
 
     <div id="dropzone" class="dropzone" tabindex="0">
@@ -404,6 +412,7 @@
 
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="btn btn-sm" id="btn-toggle-rec">추천 도서 일괄 선택/해제</button>
+        <button type="button" class="btn btn-purple btn-sm" id="btn-sync-db-result">제적 내역 DB 반영</button>
         <button type="button" class="btn btn-green btn-sm" id="btn-export-csv">사유서 CSV</button>
         <button type="button" class="btn btn-sky btn-sm" id="btn-export-xlsx">사유서 XLSX</button>
         <button type="button" class="btn btn-yellow btn-sm" id="btn-print-report">인쇄 / PDF 저장</button>
@@ -447,9 +456,15 @@
 <script src="common.js"></script>
 <script>
 (function() {
+  const WEEDING_DATA_KEY = 'weeding_v1';
   let rawBooks = [];
   let analyzedBooks = [];
   let uidCounter = 1;
+
+  function updateDbStatusBadge(text) {
+    const badge = document.getElementById('db-sync-status');
+    if (badge) badge.textContent = text;
+  }
 
   function createEmptyBookRow(indexNum) {
     const uid = `book_${Date.now()}_${uidCounter++}`;
@@ -483,6 +498,152 @@
     const valBox = document.getElementById('validation-box');
     if (resSec) resSec.style.display = 'none';
     if (valBox) valBox.style.display = 'none';
+  }
+
+  function getCriteriaState() {
+    return {
+      baseYear: parseInt(document.getElementById('crit-year').value, 10) || 2026,
+      ageLimit: parseInt(document.getElementById('crit-age').value, 10) || 10,
+      loanLimit: parseInt(document.getElementById('crit-loans').value, 10) ?? 1,
+      copyLimit: parseInt(document.getElementById('crit-copies').value, 10) || 2,
+      includeDamaged: document.getElementById('crit-damaged').checked,
+      protectRef: document.getElementById('crit-protect-ref').checked,
+      totalBooks: document.getElementById('crit-total-books').value.trim()
+    };
+  }
+
+  function applyCriteriaState(crit) {
+    if (!crit || typeof crit !== 'object') return;
+    if (crit.baseYear) document.getElementById('crit-year').value = crit.baseYear;
+    if (crit.ageLimit) document.getElementById('crit-age').value = crit.ageLimit;
+    if (crit.loanLimit !== undefined && crit.loanLimit !== null) document.getElementById('crit-loans').value = crit.loanLimit;
+    if (crit.copyLimit) document.getElementById('crit-copies').value = crit.copyLimit;
+    if (typeof crit.includeDamaged === 'boolean') document.getElementById('crit-damaged').checked = crit.includeDamaged;
+    if (typeof crit.protectRef === 'boolean') document.getElementById('crit-protect-ref').checked = crit.protectRef;
+    if (crit.totalBooks !== undefined) document.getElementById('crit-total-books').value = crit.totalBooks;
+  }
+
+  function buildWeedingPayload() {
+    const analyzedMap = new Map(analyzedBooks.map(b => [b._uid, b]));
+    const books = rawBooks.map(b => {
+      const analyzed = analyzedMap.get(b._uid);
+      return {
+        _uid: b._uid,
+        id: b.id,
+        kdc: b.kdc,
+        kdcMain: b.kdcMain,
+        title: b.title,
+        author: b.author,
+        publisher: b.publisher,
+        pubYear: b.pubYear,
+        loans: b.loans,
+        status: b.status,
+        isSpecial: Boolean(b.isSpecial),
+        checked: analyzed ? Boolean(analyzed.checked && !analyzed.isSpecial) : Boolean(b.checked && !b.isSpecial),
+        customNote: analyzed ? String(analyzed.customNote || '') : String(b.customNote || '')
+      };
+    });
+
+    const confirmedWeeding = analyzedBooks
+      .filter(b => b.checked && !b.isSpecial)
+      .map(b => ({
+        id: b.id,
+        kdc: b.kdc,
+        title: b.title,
+        author: b.author,
+        publisher: b.publisher,
+        pubYear: b.pubYear,
+        loans: b.loans,
+        status: b.status,
+        reasons: b.reasons,
+        customNote: b.customNote || ''
+      }));
+
+    return {
+      criteria: getCriteriaState(),
+      books,
+      confirmedWeeding,
+      summary: {
+        totalSheetRows: books.length,
+        confirmedCount: confirmedWeeding.length,
+        specialCount: books.filter(b => b.isSpecial).length
+      }
+    };
+  }
+
+  async function saveWeedingToDb(triggerBtn) {
+    if (!window.LibTeacherStore) return;
+    const prevText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'DB 반영 중...';
+    }
+
+    const payload = buildWeedingPayload();
+    const res = await window.LibTeacherStore.save(WEEDING_DATA_KEY, payload, {
+      label: `장서 제적 내역(${payload.summary.confirmedCount}권 선택)`
+    });
+
+    if (res && res.ok) {
+      const stamp = res.updatedAt ? res.updatedAt.slice(0, 16).replace('T', ' ') : '방금';
+      updateDbStatusBadge(`DB 반영됨 (${stamp})`);
+    } else if (res && res.code === 'GUEST_READ_ONLY') {
+      updateDbStatusBadge('공용 모드 (DB 저장 불가)');
+    }
+
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = prevText;
+    }
+  }
+
+  async function loadWeedingFromDb() {
+    if (!window.LibTeacherStore) return;
+    if (!window.LibTeacherStore.canSave()) {
+      updateDbStatusBadge('공용 모드 (DB 저장 불가)');
+    }
+
+    const loaded = await window.LibTeacherStore.load(WEEDING_DATA_KEY, { fallbackToLocal: true });
+    if (!loaded || !loaded.ok || !loaded.data) {
+      if (window.LibTeacherStore.canSave()) {
+        updateDbStatusBadge('개인 계정 연결됨 · 미반영');
+      }
+      return;
+    }
+
+    const saved = loaded.data;
+    applyCriteriaState(saved.criteria);
+
+    if (Array.isArray(saved.books) && saved.books.length > 0) {
+      rawBooks = saved.books.map((b, idx) => ({
+        _uid: b._uid || `book_${Date.now()}_${uidCounter++}`,
+        id: b.id || `EM${String(idx + 1).padStart(5, '0')}`,
+        kdc: b.kdc || '',
+        kdcMain: String(b.kdc || '0').trim().charAt(0) || '0',
+        title: b.title || '',
+        author: b.author || '',
+        publisher: b.publisher || '',
+        pubYear: b.pubYear ?? null,
+        loans: Number(b.loans) || 0,
+        status: b.status || '정상',
+        isSpecial: Boolean(b.isSpecial),
+        recommended: false,
+        checked: Boolean(b.checked),
+        reasons: [],
+        customNote: b.customNote || ''
+      }));
+
+      analyzedBooks = rawBooks.map(b => ({ ...b }));
+      renderSheetGrid();
+      if (rawBooks.some(b => String(b.title || '').trim() !== '')) {
+        analyzeBooks();
+      }
+    }
+
+    if (window.LibTeacherStore.canSave()) {
+      const stamp = loaded.updatedAt ? loaded.updatedAt.slice(0, 16).replace('T', ' ') : '복원됨';
+      updateDbStatusBadge(`DB 불러옴 (${stamp})`);
+    }
   }
 
   function loadSampleBooks() {
@@ -669,7 +830,7 @@
           recommended: false,
           checked: false,
           reasons: ['특별도서 지정 (폐기 X)'],
-          customNote: prev?.customNote || ''
+          customNote: prev?.customNote || b.customNote || ''
         };
       }
 
@@ -684,7 +845,7 @@
           recommended: false,
           checked: false,
           reasons: ['보호 제외 (KDC 000 참고도서)'],
-          customNote: prev?.customNote || ''
+          customNote: prev?.customNote || b.customNote || ''
         };
       }
 
@@ -718,7 +879,7 @@
         recommended: rec,
         checked: prev && !prev.isSpecial ? prev.checked : rec,
         reasons: rec ? reasons : ['보존 유지'],
-        customNote: prev?.customNote || ''
+        customNote: prev?.customNote || b.customNote || ''
       };
     });
 
@@ -973,6 +1134,11 @@
       analyzeBooks();
     });
 
+    const syncTopBtn = document.getElementById('btn-sync-db-top');
+    const syncResBtn = document.getElementById('btn-sync-db-result');
+    if (syncTopBtn) syncTopBtn.addEventListener('click', () => saveWeedingToDb(syncTopBtn));
+    if (syncResBtn) syncResBtn.addEventListener('click', () => saveWeedingToDb(syncResBtn));
+
     if (sheetTbody) {
       sheetTbody.addEventListener('input', (e) => {
         const inp = e.target.closest('.excel-cell-input');
@@ -1157,6 +1323,7 @@
     document.getElementById('btn-print-report').addEventListener('click', () => window.print());
 
     initBlankSheet(5);
+    loadWeedingFromDb();
   });
 })();
 </script>
