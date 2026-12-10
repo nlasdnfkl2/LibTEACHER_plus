@@ -1,148 +1,2123 @@
-function findAdminRowByPassword(usersSheet, password) {
-  if (!password || usersSheet.getLastRow() < 2) return null;
-  const rows = usersSheet.getRange(2, 1, usersSheet.getLastRow() - 1, 8).getValues();
-  for (let i = 0; i < rows.length; i++) {
-    const role = String(rows[i][4] || 'user').trim();
-    const active = rows[i][5] === true || String(rows[i][5]).toUpperCase() === 'TRUE';
-    if (role !== 'admin' || !active) continue;
-    const salt = String(rows[i][2] || '');
-    const expectedHash = String(rows[i][1] || '');
-    if (hashPasswordWithSalt(password, salt) === expectedHash) {
-      return {
-        rowNumber: i + 2,
-        userId: String(rows[i][0]).trim(),
-        name: String(rows[i][3] || ''),
-        role: 'admin',
-        active: true
-      };
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>사서 지원 서비스: LibTEACHER+ // 학교도서관 통합 업무 지원</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f8f6f0;
+      --black: #111111;
+      --yellow: #ffe666;
+      --cyan: #7ce7ff;
+      --green: #9bf685;
+      --pink: #ffa6c9;
+      --orange: #ffb36b;
+      --purple: #d4b3ff;
+      --red: #ff7b7b;
+      --mint: #8df5d2;
+      --border-thick: 3px solid #111111;
+      --shadow-lg: 8px 8px 0 #111111;
+      --shadow-md: 5px 5px 0 #111111;
     }
-  }
-  return null;
-}
 
-function handleLogin(ss, payload) {
-  const mode = String(payload.mode || 'user').trim();
+    body {
+      font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      min-height: 100vh;
+      padding: 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
 
-  if (mode === 'guest') {
-    return {
-      ok: true,
+    .workspace-shell {
+      width: 100%;
+      max-width: 1280px;
+      min-height: calc(100vh - 40px);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(360px, 1fr);
+      gap: 22px;
+      align-items: start;
+      position: relative;
+      z-index: 1;
+    }
+
+    @media (min-width: 960px) and (min-aspect-ratio: 115/100) {
+      .workspace-shell {
+        grid-template-columns: minmax(430px, 530px) minmax(390px, 1fr);
+        grid-template-rows: 1fr;
+        gap: 24px;
+        align-items: stretch;
+      }
+    }
+
+    .hub-column {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .top-banner {
+      background: #ffffff;
+      border: var(--border-thick);
+      box-shadow: var(--shadow-lg);
+      padding: 18px 20px;
+      text-align: left;
+    }
+
+    .top-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .top-meta-left, .top-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--green);
+      border: 2px solid var(--black);
+      padding: 2px 10px;
+      font-size: 0.76rem;
+      font-weight: 900;
+    }
+
+    .desk-tag {
+      display: inline-block;
+      background: #f3efe6;
+      border: 2px solid var(--black);
+      padding: 2px 9px;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+
+    .desk-tag.is-stale {
+      background: #fff0f3;
+      color: #7a0019;
+    }
+
+    .session-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 2px solid var(--black);
+      padding: 2px 9px;
+      font-size: 0.73rem;
+      font-weight: 900;
+      background: #f3efe6;
+    }
+    .session-badge.is-guest { background: #fff3cd; }
+    .session-badge.is-user { background: var(--green); }
+    .session-badge.is-admin { background: var(--purple); }
+
+    .top-title {
+      font-size: 1.42rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .top-sub {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #444444;
+      margin-top: 4px;
+    }
+
+    .launcher {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .launcher { grid-template-columns: 1fr; }
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 15px 16px;
+      border: var(--border-thick);
+      box-shadow: var(--shadow-md);
+      text-decoration: none;
+      color: var(--black);
+      background: #ffffff;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-btn.weeding { background: var(--yellow); }
+    .nav-btn.citation { background: var(--cyan); }
+    .nav-btn.acquisition { background: var(--pink); }
+    .nav-btn.inventory { background: var(--orange); }
+    .nav-btn.lesson { background: var(--green); }
+    .nav-btn.label { background: var(--purple); }
+    .nav-btn.collection { background: var(--mint); grid-column: 1 / -1; }
+
+    .nav-btn:hover {
+      transform: translate(-3px, -3px);
+      box-shadow: 8px 8px 0 var(--black);
+    }
+
+    .nav-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--black);
+    }
+
+    .nav-top-line {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .nav-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .nav-tag {
+      background: var(--black);
+      color: #ffffff;
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 2px 7px;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-shortcut {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid var(--black);
+    }
+
+    .qr-mini-btn {
+      background: #ffffff;
+      color: var(--black);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 1px 7px;
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 900;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+
+    .qr-mini-btn:hover {
+      background: #111111;
+      color: #ffffff;
+    }
+
+    .nav-title {
+      font-size: 1.12rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-desc {
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: #222222;
+      line-height: 1.32;
+    }
+
+    .ranking-panel {
+      background: #ffffff;
+      border: var(--border-thick);
+      box-shadow: var(--shadow-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 360px;
+      overflow: hidden;
+    }
+
+    .ranking-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 3px solid var(--black);
+      padding-bottom: 10px;
+    }
+
+    .ranking-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ranking-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .period-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .period-tab {
+      background: #f3efe6;
+      color: var(--black);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .period-tab.is-active {
+      background: var(--yellow);
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--black);
+    }
+
+    .stream-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 290px;
+      max-height: 640px;
+      overflow: hidden;
+      background: #faf8f2;
+      border: 2px solid var(--black);
+      padding: 10px;
+      cursor: pointer;
+      user-select: none;
+      touch-action: pan-x pan-y;
+    }
+
+    .stream-viewport.is-dragging {
+      cursor: grabbing;
+    }
+
+    .stream-track {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      will-change: transform;
+    }
+
+    @media (max-width: 959px) and (max-aspect-ratio: 115/100) {
+      .stream-viewport {
+        min-height: 185px;
+        max-height: 225px;
+        display: flex;
+        align-items: center;
+      }
+      .stream-track {
+        flex-direction: row;
+        width: max-content;
+      }
+      .rank-card {
+        width: 280px;
+        flex-shrink: 0;
+      }
+    }
+
+    .stale-notice-banner {
+      background: #fff8e1;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #5d4037;
+      margin-bottom: 8px;
+    }
+
+    .rank-card {
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .rank-card:hover {
+      background: #fffdf5;
+      transform: translate(-1px, -1px);
+    }
+
+    .rank-num {
+      min-width: 38px;
+      height: 36px;
+      background: var(--cyan);
+      border: 2px solid var(--black);
+      font-weight: 900;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rank-card:nth-child(odd) .rank-num {
+      background: var(--yellow);
+    }
+
+    .rank-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rank-book-title {
+      font-size: 0.92rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-book-sub {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #444444;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-tag {
+      background: #f3efe6;
+      border: 2px solid var(--black);
+      padding: 2px 7px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .stream-error-box {
+      background: #fff0f3;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      line-height: 1.5;
+      color: #7a0019;
+    }
+
+    .copyleft-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .copyleft-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 2px solid var(--black);
+      padding: 4px 12px;
+      box-shadow: 3px 3px 0 var(--black);
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .contact-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 2px solid var(--black);
+      padding: 4px 12px;
+      box-shadow: 3px 3px 0 var(--black);
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--black);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .contact-chip:hover {
+      background: var(--yellow);
+    }
+
+    .lib-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 9990;
+    }
+
+    .lib-modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .lib-modal-window {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border: var(--border-thick);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lib-modal-window.is-auth {
+      max-width: 680px;
+      max-height: 90vh;
+    }
+
+    .lib-modal-window.is-wide {
+      max-width: 920px;
+      height: min(84vh, 760px);
+    }
+
+    .lib-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--yellow);
+      border-bottom: 3px solid var(--black);
+    }
+
+    .lib-modal-window.is-auth .lib-modal-header {
+      background: var(--pink);
+    }
+
+    .lib-modal-window.is-wide .lib-modal-header {
+      background: var(--cyan);
+    }
+
+    .lib-modal-title-group {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .lib-modal-title {
+      font-size: 0.98rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-modal-sub {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #222222;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-modal-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .lib-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      color: var(--black);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 5px 9px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .lib-icon-btn:hover:not(:disabled) {
+      background: #111111;
+      color: #ffffff;
+    }
+
+    .lib-icon-btn.primary { background: var(--yellow); }
+    .lib-icon-btn.success { background: var(--green); }
+    .lib-icon-btn.danger { background: var(--red); }
+    .lib-icon-btn.active-tab { background: var(--yellow); }
+
+    .lib-modal-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      overflow: auto;
+    }
+
+    .lib-modal-window.is-auth .lib-modal-body {
+      align-items: stretch;
+    }
+
+    .lib-modal-window.is-wide .lib-modal-body {
+      padding: 0;
+      flex: 1;
+      align-items: stretch;
+      gap: 0;
+      position: relative;
+    }
+
+    .auth-mode-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--black);
+      padding-bottom: 10px;
+    }
+
+    .auth-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 540px) {
+      .auth-form-grid { grid-template-columns: 1fr; }
+    }
+
+    .auth-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .auth-field label {
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .auth-input, .auth-select {
+      border: 2px solid var(--black);
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: #ffffff;
+      width: 100%;
+    }
+
+    .auth-guest-box {
+      background: #fffbe6;
+      border: 2px solid var(--black);
+      padding: 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.5;
+    }
+
+    .auth-feedback {
+      border: 2px solid var(--black);
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: none;
+    }
+    .auth-feedback.is-show { display: block; }
+    .auth-feedback.is-error { background: #fff0f3; color: #7a0019; }
+    .auth-feedback.is-ok { background: #e8fbe4; color: #114718; }
+
+    .admin-section {
+      border-top: 2px solid var(--black);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .admin-table-wrap {
+      overflow: auto;
+      border: 2px solid var(--black);
+      background: #ffffff;
+    }
+
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .admin-table th, .admin-table td {
+      border: 1px solid var(--black);
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .admin-table th { background: #eeeae0; font-weight: 900; }
+
+    .qr-box {
+      padding: 12px;
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 4px 4px 0 var(--black);
+    }
+
+    .qr-url-text {
+      width: 100%;
+      background: #f3efe6;
+      border: 2px solid var(--black);
+      padding: 7px 10px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      word-break: break-all;
+    }
+
+    .book-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+    }
+
+    .frame-fallback-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 14px;
+      background: #faf8f2;
+      border-bottom: 2px solid var(--black);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    @media print {
+      .ranking-panel, .copyleft-footer, .lib-modal-backdrop { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="lib-grid-bg" aria-hidden="true"></div>
+  <div class="cursor-glow" aria-hidden="true"></div>
+  <div class="custom-cursor" aria-hidden="true"></div>
+  <div class="custom-cursor-ring" aria-hidden="true"></div>
+
+  <main class="workspace-shell">
+    <div class="hub-column">
+      <header class="top-banner anim-pop">
+        <div class="top-meta-row">
+          <div class="top-meta-left">
+            <span class="top-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              LibTEACHER+ v2.2
+            </span>
+            <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨 · 내장서</span>
+          </div>
+          <div class="top-meta-right">
+            <span class="session-badge is-guest" id="sessionBadge">공용 모드 · 저장 불가</span>
+            <button type="button" class="lib-icon-btn primary" id="openLoginModalBtn">계정·관리</button>
+            <button type="button" class="lib-icon-btn" id="logoutBtn">로그인 화면</button>
+          </div>
+        </div>
+        <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
+        <p class="top-sub">작업 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~7 단축키 지원)</span></p>
+      </header>
+
+      <nav class="launcher anim-pop-delay" aria-label="작업 페이지 선택">
+        <a href="weeding.html" class="nav-btn weeding btn-shine" data-hotkey="1">
+          <div class="nav-top-line">
+            <span class="nav-tag">COLLECTION</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="weeding.html" data-qr-title="장서 제적 관리" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [1]</span>
+            </div>
+          </div>
+          <span class="nav-title">장서 제적 관리</span>
+          <span class="nav-desc">제적 판별 · 7% 상한 · 폐기 사유서</span>
+        </a>
+        <a href="citation.html" class="nav-btn citation btn-shine" data-hotkey="2">
+          <div class="nav-top-line">
+            <span class="nav-tag">CITATION</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="citation.html" data-qr-title="출처·참고문헌 관리" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [2]</span>
+            </div>
+          </div>
+          <span class="nav-title">출처·참고문헌 관리</span>
+          <span class="nav-desc">ISBN/DOI 조회 · 보고서 출처 표기</span>
+        </a>
+        <a href="acquisition.html" class="nav-btn acquisition btn-shine" data-hotkey="3">
+          <div class="nav-top-line">
+            <span class="nav-tag">ACQUISITION</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="acquisition.html" data-qr-title="수서·희망도서 검토" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [3]</span>
+            </div>
+          </div>
+          <span class="nav-title">수서·희망도서 검토</span>
+          <span class="nav-desc">중복·단가 판별 · 운영위 심의목록</span>
+        </a>
+        <a href="inventory.html" class="nav-btn inventory btn-shine" data-hotkey="4">
+          <div class="nav-top-line">
+            <span class="nav-tag">INVENTORY</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="inventory.html" data-qr-title="장서점검·DLS 대조" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [4]</span>
+            </div>
+          </div>
+          <span class="nav-title">장서점검·DLS 대조</span>
+          <span class="nav-desc">바코드 스캔 대조 · 분실·배가오류</span>
+        </a>
+        <a href="lesson.html" class="nav-btn lesson btn-shine" data-hotkey="5">
+          <div class="nav-top-line">
+            <span class="nav-tag">LESSON KIT</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="lesson.html" data-qr-title="도서관 활용수업 키트" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [5]</span>
+            </div>
+          </div>
+          <span class="nav-title">도서관 활용수업 키트</span>
+          <span class="nav-desc">교과연계 KDC · Big6/KWL 활동지</span>
+        </a>
+        <a href="label.html" class="nav-btn label btn-shine" data-hotkey="6">
+          <div class="nav-top-line">
+            <span class="nav-tag">LABEL &amp; SIGN</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="label.html" data-qr-title="서가·청구기호 라벨" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [6]</span>
+            </div>
+          </div>
+          <span class="nav-title">서가·청구기호 라벨</span>
+          <span class="nav-desc">KDC 안내판 조판 · A4 즉시 인쇄</span>
+        </a>
+        <a href="my-collection.html" class="nav-btn collection btn-shine" data-hotkey="7">
+          <div class="nav-top-line">
+            <span class="nav-tag">MY COLLECTION</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="my-collection.html" data-qr-title="내 장서 관리" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [7]</span>
+            </div>
+          </div>
+          <span class="nav-title">내 장서 관리</span>
+          <span class="nav-desc">현재 장서 · 제적 예정 · 제적 장서(폐기 유무) · 정보나루 키워드·워드클라우드·노드 보기</span>
+        </a>
+      </nav>
+
+      <footer class="copyleft-footer anim-pop-delay" aria-label="카피레프트 및 문의">
+        <span class="copyleft-badge" id="copyleftBadge" title="5번 클릭하거나 'frog'를 입력해 보세요">
+          <span class="copyleft-symbol" aria-hidden="true">©</span>
+          <span>COPYLEFT 태양</span>
+        </span>
+        <a href="mailto:nn80300@naver.com" class="contact-chip" id="contactMailLink" title="클릭하면 메일을 열거나 주소를 복사합니다">
+          <span>문의 · nn80300@naver.com</span>
+        </a>
+      </footer>
+    </div>
+
+    <aside class="ranking-panel anim-pop-delay" aria-label="국내 도서 인기 순위 스트림">
+      <div class="ranking-header">
+        <div class="ranking-title-wrap">
+          <h2 class="ranking-title">
+            <span>국내 도서 순위</span>
+            <span class="desk-tag" id="feedModeBadge">로딩</span>
+          </h2>
+        </div>
+        <div class="period-tabs" role="tablist" aria-label="순위 기간 선택">
+          <button type="button" class="period-tab is-active" data-period="daily" onclick="switchPeriod('daily', this)">일간</button>
+          <button type="button" class="period-tab" data-period="weekly" onclick="switchPeriod('weekly', this)">주간</button>
+          <button type="button" class="period-tab" data-period="monthly" onclick="switchPeriod('monthly', this)">월간</button>
+          <button type="button" class="period-tab" data-period="steady" onclick="switchPeriod('steady', this)">스테디셀러</button>
+        </div>
+      </div>
+
+      <div class="stream-viewport" id="streamViewport">
+        <div class="stream-track" id="streamTrack"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 계정 설정 / 관리자 계정 관리 팝업 -->
+  <div class="lib-modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="lib-modal-window is-auth" id="authModalWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="authModalTitle">LibTEACHER+ 계정 및 관리자 설정</div>
+          <div class="lib-modal-sub" id="authModalSub">문의: nn80300@naver.com</div>
+        </div>
+        <div class="lib-modal-actions">
+          <button type="button" class="lib-icon-btn" id="closeAuthModalBtn" aria-label="닫기">닫기</button>
+        </div>
+      </div>
+      <div class="lib-modal-body">
+        <div class="auth-feedback" id="authFeedback"></div>
+
+        <div class="auth-guest-box" id="guestModePanel" style="display:none;">
+          <div>현재 <strong>공용 모드 (저장 불가)</strong>로 접속 중입니다. 개인 데이터를 저장하려면 로그인 화면에서 개인 계정 또는 관리자 암호로 로그인하세요.</div>
+          <div style="margin-top:8px;">
+            <a href="index.html" class="lib-icon-btn primary">로그인 화면으로 이동</a>
+          </div>
+        </div>
+
+        <div class="admin-section" id="myAccountSection" style="display:none;">
+          <div style="font-size:0.86rem; font-weight:900;">내 비밀번호 변경 (<span id="currentSessionLabel"></span>)</div>
+          <form id="changePwForm" onsubmit="submitChangePassword(event)" class="auth-form-grid">
+            <div class="auth-field">
+              <label for="curPwInput">현재 비밀번호</label>
+              <input type="password" id="curPwInput" class="auth-input" required>
+            </div>
+            <div class="auth-field">
+              <label for="newPwInput">새 비밀번호 (4자 이상)</label>
+              <input type="password" id="newPwInput" class="auth-input" minlength="4" required>
+            </div>
+            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+              <button type="submit" class="lib-icon-btn primary">비밀번호 변경</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="admin-section" id="adminConsoleSection" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.9rem;">관리자 계정 관리</strong>
+            <button type="button" class="lib-icon-btn" onclick="loadAdminUsers()">계정 목록 새로고침</button>
+          </div>
+
+          <form id="adminCreateUserForm" onsubmit="submitCreateUser(event)" class="auth-form-grid" style="background:#faf8f2; border:2px solid var(--black); padding:10px;">
+            <div class="auth-field">
+              <label for="newUserId">신규 아이디 (영문·숫자 3~30자)</label>
+              <input type="text" id="newUserId" class="auth-input" placeholder="예: teacher02" required>
+            </div>
+            <div class="auth-field">
+              <label for="newUserName">사용자 이름 / 학교명</label>
+              <input type="text" id="newUserName" class="auth-input" placeholder="예: 홍길동 사서교사" required>
+            </div>
+            <div class="auth-field">
+              <label for="newUserPw">초기 비밀번호 (4자 이상)</label>
+              <input type="password" id="newUserPw" class="auth-input" minlength="4" required>
+            </div>
+            <div class="auth-field">
+              <label for="newUserRole">권한</label>
+              <select id="newUserRole" class="auth-select">
+                <option value="user">일반 사용자 (개인 저장 가능)</option>
+                <option value="admin">관리자 (계정 관리 가능)</option>
+              </select>
+            </div>
+            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+              <button type="submit" class="lib-icon-btn success">+ 계정 추가</button>
+            </div>
+          </form>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>아이디</th>
+                  <th>이름</th>
+                  <th>권한</th>
+                  <th>상태</th>
+                  <th>저장 데이터</th>
+                  <th>관리</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersBody">
+                <tr><td colspan="6" style="text-align:center; padding:12px; color:#666;">계정 목록을 불러오는 중...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR코드 팝업 -->
+  <div class="lib-modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="lib-modal-window" id="qrModalWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="qrModalTitle">메뉴 QR코드</div>
+          <div class="lib-modal-sub" id="qrModalSub">바로 접속 링크</div>
+        </div>
+        <div class="lib-modal-actions">
+          <a id="qrOpenNewTabBtn" href="#" target="_blank" rel="noopener noreferrer" class="lib-icon-btn" title="새 탭에서 열기">새 탭 ↗</a>
+          <button type="button" class="lib-icon-btn" id="closeQrModalBtn" aria-label="닫기">닫기</button>
+        </div>
+      </div>
+      <div class="lib-modal-body">
+        <div class="qr-box" id="qrCanvasWrap"></div>
+        <div class="qr-url-text" id="qrUrlDisplay"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 정보원 도서 페이지 팝업 -->
+  <div class="lib-modal-backdrop" id="bookModal" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+    <div class="lib-modal-window is-wide" id="bookModalWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="bookModalTitle">도서 상세 페이지</div>
+          <div class="lib-modal-sub" id="bookModalSub">정보원</div>
+        </div>
+        <div class="lib-modal-actions">
+          <a id="bookOpenNewTabBtn" href="#" target="_blank" rel="noopener noreferrer" class="lib-icon-btn" title="새 탭에서 열기">새 탭에서 열기 ↗</a>
+          <button type="button" class="lib-icon-btn" id="closeBookModalBtn" aria-label="팝업 닫기">닫기</button>
+        </div>
+      </div>
+      <div class="lib-modal-body">
+        <div class="frame-fallback-bar">
+          <span id="bookSourceInfo">외부 정보원 페이지가 팝업 프레임 차단을 걸 경우 [새 탭에서 열기]를 이용하세요.</span>
+          <a id="bookFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="lib-icon-btn">원문 페이지 바로가기 ↗</a>
+        </div>
+        <iframe id="bookPageFrame" class="book-frame" title="정보원 도서 페이지"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite" style="display:none;">
+    <div><strong>개구리 사서 모드</strong> — 오래된 장서는 정리하고, 튼튼한 출처만 남깁니다.</div>
+    <span class="frog-ascii">  @..@       (o  o)
+ ( >__< )     ^^  ^^</span>
+  </aside>
+
+  <script src="common.js"></script>
+  <script>
+    const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
+    const PRIMARY_SOURCE_NAME = '도서관정보나루';
+    const CACHE_KEY_PREFIX = 'libteacher_sheet_rank_v2_';
+    const CACHE_TTL_MS = 30 * 60 * 1000;
+    const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
+    const memoryCache = new Map();
+
+    const PERIOD_MAX_AGE_DAYS = {
+      daily: 1,
+      weekly: 7,
+      monthly: 30,
+      steady: 30
+    };
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let currentAuthState = {
       mode: 'guest',
       canSave: false,
-      user: {
-        userId: 'guest',
-        name: '공용 모드 (저장 불가)',
-        role: 'guest'
+      token: '',
+      user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+    };
+
+    function readSavedAuthSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeSavedAuthSession(state) {
+      try {
+        if (!state || state.mode === 'guest' || !state.token) {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+        } else {
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state));
+        }
+      } catch (_) {}
+    }
+
+    async function callAuthApi(action, extra = {}) {
+      const body = Object.assign({ action }, extra);
+      const res = await fetch(SHEET_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function updateSessionUi() {
+      const badge = document.getElementById('sessionBadge');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const guestPanel = document.getElementById('guestModePanel');
+      const mySec = document.getElementById('myAccountSection');
+      const adminSec = document.getElementById('adminConsoleSection');
+      const curLabel = document.getElementById('currentSessionLabel');
+
+      badge.classList.remove('is-guest', 'is-user', 'is-admin');
+
+      if (currentAuthState.mode === 'admin' && currentAuthState.token) {
+        badge.classList.add('is-admin');
+        badge.textContent = `관리자 · ${currentAuthState.user.name || currentAuthState.user.userId}`;
+        logoutBtn.textContent = '로그아웃';
+        guestPanel.style.display = 'none';
+        mySec.style.display = 'block';
+        adminSec.style.display = 'flex';
+        curLabel.textContent = `${currentAuthState.user.userId} (관리자)`;
+      } else if (currentAuthState.mode === 'user' && currentAuthState.token) {
+        badge.classList.add('is-user');
+        badge.textContent = `개인 · ${currentAuthState.user.name || currentAuthState.user.userId}`;
+        logoutBtn.textContent = '로그아웃';
+        guestPanel.style.display = 'none';
+        mySec.style.display = 'block';
+        adminSec.style.display = 'none';
+        curLabel.textContent = `${currentAuthState.user.userId} (개인)`;
+      } else {
+        badge.classList.add('is-guest');
+        badge.textContent = '공용 모드 · 저장 불가';
+        logoutBtn.textContent = '로그인 화면';
+        guestPanel.style.display = 'block';
+        mySec.style.display = 'none';
+        adminSec.style.display = 'none';
+      }
+    }
+
+    function setAuthFeedback(msg, type = 'ok') {
+      const el = document.getElementById('authFeedback');
+      if (!msg) {
+        el.className = 'auth-feedback';
+        el.textContent = '';
+        return;
+      }
+      el.className = `auth-feedback is-show ${type === 'error' ? 'is-error' : 'is-ok'}`;
+      el.textContent = msg;
+    }
+
+    function openLoginModal() {
+      document.getElementById('authModal').classList.add('is-open');
+      if (currentAuthState.mode === 'admin' && currentAuthState.token) {
+        loadAdminUsers();
+      }
+    }
+
+    function closeLoginModal() {
+      document.getElementById('authModal').classList.remove('is-open');
+      setAuthFeedback('');
+    }
+
+    document.getElementById('openLoginModalBtn').addEventListener('click', openLoginModal);
+    document.getElementById('closeAuthModalBtn').addEventListener('click', closeLoginModal);
+    document.getElementById('authModal').addEventListener('click', (e) => {
+      if (e.target.id === 'authModal') closeLoginModal();
+    });
+
+    async function logoutSession() {
+      if (currentAuthState.token) {
+        try { await callAuthApi('logout', { token: currentAuthState.token }); } catch (_) {}
+      }
+      writeSavedAuthSession(null);
+      window.location.href = 'index.html';
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', logoutSession);
+
+    async function submitChangePassword(e) {
+      e.preventDefault();
+      if (!currentAuthState.token) return;
+      const currentPassword = document.getElementById('curPwInput').value;
+      const newPassword = document.getElementById('newPwInput').value;
+
+      try {
+        const res = await callAuthApi('changeMyPassword', {
+          token: currentAuthState.token,
+          currentPassword,
+          newPassword
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '비밀번호 변경 실패', 'error');
+          return;
+        }
+        document.getElementById('changePwForm').reset();
+        setAuthFeedback('비밀번호가 변경되었습니다.', 'ok');
+      } catch (err) {
+        setAuthFeedback(`변경 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function loadAdminUsers() {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      const tbody = document.getElementById('adminUsersBody');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:12px;">불러오는 중...</td></tr>';
+
+      try {
+        const res = await callAuthApi('adminListUsers', { token: currentAuthState.token });
+        if (!res || !res.ok || !Array.isArray(res.users)) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:12px; color:#7a0019;">${escapeHtml((res && res.error) || '조회 실패')}</td></tr>`;
+          return;
+        }
+        if (!res.users.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:12px;">등록된 계정이 없습니다.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = res.users.map(u => {
+          const isSelf = String(u.userId).toLowerCase() === String(currentAuthState.user.userId || '').toLowerCase();
+          const savedText = Array.isArray(u.savedKeys) && u.savedKeys.length ? u.savedKeys.join(', ') : '-';
+          return `
+            <tr>
+              <td><strong>${escapeHtml(u.userId)}</strong></td>
+              <td>${escapeHtml(u.name)}</td>
+              <td>${u.role === 'admin' ? '관리자' : '일반'}</td>
+              <td>${u.active ? '활성' : '비활성'}</td>
+              <td>${escapeHtml(savedText)}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="lib-icon-btn" onclick="adminToggleActive('${escapeHtml(u.userId)}', ${!u.active})" ${isSelf ? 'disabled' : ''}>${u.active ? '비활성' : '활성'}</button>
+                <button type="button" class="lib-icon-btn" onclick="adminResetPassword('${escapeHtml(u.userId)}')">비번초기화</button>
+                <button type="button" class="lib-icon-btn danger" onclick="adminDeleteAccount('${escapeHtml(u.userId)}')" ${isSelf ? 'disabled' : ''}>삭제</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:12px; color:#7a0019;">${escapeHtml(err && err.message ? err.message : '오류')}</td></tr>`;
+      }
+    }
+
+    async function submitCreateUser(e) {
+      e.preventDefault();
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+
+      const userId = document.getElementById('newUserId').value.trim();
+      const name = document.getElementById('newUserName').value.trim();
+      const password = document.getElementById('newUserPw').value;
+      const role = document.getElementById('newUserRole').value;
+
+      try {
+        const res = await callAuthApi('adminCreateUser', {
+          token: currentAuthState.token,
+          userId,
+          name,
+          password,
+          role
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '계정 생성 실패', 'error');
+          return;
+        }
+        document.getElementById('adminCreateUserForm').reset();
+        setAuthFeedback(`계정 "${userId}"이(가) 추가되었습니다.`, 'ok');
+        await loadAdminUsers();
+      } catch (err) {
+        setAuthFeedback(`계정 추가 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function adminToggleActive(targetUserId, nextActive) {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      try {
+        const res = await callAuthApi('adminUpdateUser', {
+          token: currentAuthState.token,
+          targetUserId,
+          active: Boolean(nextActive)
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '상태 변경 실패', 'error');
+          return;
+        }
+        setAuthFeedback(`${targetUserId} 계정 상태가 변경되었습니다.`, 'ok');
+        await loadAdminUsers();
+      } catch (err) {
+        setAuthFeedback(`상태 변경 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function adminResetPassword(targetUserId) {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      const newPassword = prompt(`${targetUserId} 계정의 새 비밀번호(4자 이상)를 입력하세요:`);
+      if (!newPassword) return;
+      try {
+        const res = await callAuthApi('adminUpdateUser', {
+          token: currentAuthState.token,
+          targetUserId,
+          newPassword
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '비밀번호 초기화 실패', 'error');
+          return;
+        }
+        setAuthFeedback(`${targetUserId} 비밀번호가 초기화되었습니다.`, 'ok');
+      } catch (err) {
+        setAuthFeedback(`초기화 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function adminDeleteAccount(targetUserId) {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      if (!confirm(`"${targetUserId}" 계정과 해당 계정의 저장 데이터를 삭제할까요?`)) return;
+      try {
+        const res = await callAuthApi('adminDeleteUser', {
+          token: currentAuthState.token,
+          targetUserId,
+          deleteUserData: true
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '계정 삭제 실패', 'error');
+          return;
+        }
+        setAuthFeedback(`${targetUserId} 계정이 삭제되었습니다.`, 'ok');
+        await loadAdminUsers();
+      } catch (err) {
+        setAuthFeedback(`삭제 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function initAuthSession() {
+      const saved = readSavedAuthSession();
+      if (!saved) {
+        updateSessionUi();
+        return;
+      }
+      if (saved.mode === 'guest') {
+        currentAuthState = {
+          mode: 'guest',
+          canSave: false,
+          token: '',
+          user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+        };
+        updateSessionUi();
+        return;
+      }
+      if (!saved.token) {
+        updateSessionUi();
+        return;
+      }
+      try {
+        const res = await callAuthApi('verifySession', { token: saved.token });
+        if (res && res.ok && res.user) {
+          currentAuthState = {
+            mode: res.user.role === 'admin' ? 'admin' : 'user',
+            canSave: true,
+            token: saved.token,
+            user: res.user
+          };
+          writeSavedAuthSession(currentAuthState);
+        } else {
+          writeSavedAuthSession(null);
+        }
+      } catch (_) {}
+      updateSessionUi();
+    }
+
+    window.LibTeacherAuth = {
+      getSession: () => Object.assign({}, currentAuthState),
+      canSave: () => Boolean(currentAuthState.canSave && currentAuthState.token && currentAuthState.mode !== 'guest'),
+      openLoginModal,
+      saveUserData: async (dataKey, data) => {
+        if (!currentAuthState.canSave || !currentAuthState.token || currentAuthState.mode === 'guest') {
+          return { ok: false, code: 'GUEST_READ_ONLY', error: '공용 모드에서는 저장할 수 없습니다. 로그인해 주세요.' };
+        }
+        return callAuthApi('saveUserData', { token: currentAuthState.token, dataKey, data });
+      },
+      loadUserData: async (dataKey = '') => {
+        if (!currentAuthState.token || currentAuthState.mode === 'guest') {
+          return { ok: false, error: '공용 모드에서는 개인 데이터를 불러올 수 없습니다.' };
+        }
+        return callAuthApi('loadUserData', { token: currentAuthState.token, dataKey });
       }
     };
-  }
 
-  const password = String(payload.password || '');
-  const rawUserId = String(payload.userId || '').trim();
-  const { usersSheet } = ensureSystemSheets(ss);
+    document.getElementById('contactMailLink').addEventListener('click', () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('nn80300@naver.com').catch(() => {});
+        }
+      } catch (_) {}
+    });
 
-  // 관리자 모드에서 아이디 없이 암호만 입력한 경우
-  if (mode === 'admin' && !rawUserId) {
-    if (!password) {
-      return { ok: false, error: '관리자 암호를 입력해 주세요.' };
+    function parseUpdatedDate(raw) {
+      if (!raw) return null;
+      const str = String(raw).trim();
+      if (!str) return null;
+      const normalized = str.includes('T') ? str : str.replace(' ', 'T') + '+09:00';
+      const d = new Date(normalized);
+      if (!isNaN(d.getTime())) return d;
+      const fb = new Date(str);
+      return isNaN(fb.getTime()) ? null : fb;
     }
-    const adminUser = findAdminRowByPassword(usersSheet, password);
-    if (!adminUser) {
-      return { ok: false, error: '관리자 암호가 일치하지 않습니다.' };
+
+    function formatBaseDateLabel(updatedAt) {
+      if (!updatedAt) return '기준일 미상';
+      const str = String(updatedAt).trim();
+      const datePart = str.slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : str;
     }
-    usersSheet.getRange(adminUser.rowNumber, 8).setValue(nowKstString());
-    const { token, session } = createSessionToken(adminUser);
-    return {
-      ok: true,
-      mode: 'admin',
-      canSave: true,
-      token,
-      expiresInSec: SESSION_TTL_SEC,
-      user: {
-        userId: session.userId,
-        name: session.name,
-        role: 'admin'
+
+    function isSheetDateExpired(period, updatedAt) {
+      const d = parseUpdatedDate(updatedAt);
+      if (!d) return true;
+      const maxDays = PERIOD_MAX_AGE_DAYS[period] || 1;
+      return (Date.now() - d.getTime()) >= maxDays * 24 * 60 * 60 * 1000;
+    }
+
+    function isPrimarySource(sourceName) {
+      return String(sourceName || '').trim() === PRIMARY_SOURCE_NAME;
+    }
+
+    function getCachedRanking(period) {
+      const now = Date.now();
+      const mem = memoryCache.get(period);
+      if (
+        mem &&
+        Array.isArray(mem.items) &&
+        mem.items.length > 0 &&
+        now - mem.ts < CACHE_TTL_MS &&
+        !isSheetDateExpired(period, mem.updatedAt) &&
+        isPrimarySource(mem.sourceName)
+      ) {
+        return mem;
       }
-    };
-  }
 
-  if (!rawUserId || !password) {
-    return { ok: false, error: '아이디와 비밀번호를 모두 입력해 주세요.' };
-  }
-
-  const user = findUserRow(usersSheet, rawUserId);
-  if (!user || !user.active) {
-    return { ok: false, error: '존재하지 않는 아이디이거나 비밀번호가 일치하지 않습니다.' };
-  }
-
-  if (hashPasswordWithSalt(password, user.salt) !== user.passwordHash) {
-    return { ok: false, error: '존재하지 않는 아이디이거나 비밀번호가 일치하지 않습니다.' };
-  }
-
-  if (mode === 'admin' && user.role !== 'admin') {
-    return { ok: false, error: '관리자 권한이 없는 계정입니다.' };
-  }
-
-  usersSheet.getRange(user.rowNumber, 8).setValue(nowKstString());
-  const { token, session } = createSessionToken(user);
-
-  return {
-    ok: true,
-    mode: session.role,
-    canSave: true,
-    token,
-    expiresInSec: SESSION_TTL_SEC,
-    user: {
-      userId: session.userId,
-      name: session.name,
-      role: session.role
-    }
-  };
-}
-
-function handleSignup(ss, payload) {
-  const userId = String(payload.userId || '').trim();
-  const name = String(payload.name || '').trim();
-  const password = String(payload.password || '');
-
-  if (!/^[a-zA-Z0-9._-]{3,30}$/.test(userId)) {
-    return { ok: false, error: '아이디는 영문, 숫자, ., _, - 조합 3~30자로 입력해 주세요.' };
-  }
-  if (userId.toLowerCase() === 'guest' || userId.toLowerCase() === 'admin') {
-    return { ok: false, error: '사용할 수 없는 아이디입니다.' };
-  }
-  if (!name) {
-    return { ok: false, error: '이름 또는 학교명을 입력해 주세요.' };
-  }
-  if (password.length < 4) {
-    return { ok: false, error: '비밀번호는 4자 이상이어야 합니다.' };
-  }
-
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const { usersSheet } = ensureSystemSheets(ss);
-    if (findUserRow(usersSheet, userId)) {
-      return { ok: false, error: '이미 사용 중인 아이디입니다.' };
+      try {
+        const raw = sessionStorage.getItem(`${CACHE_KEY_PREFIX}${period}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (
+          parsed &&
+          Array.isArray(parsed.items) &&
+          parsed.items.length > 0 &&
+          now - parsed.ts < CACHE_TTL_MS &&
+          !isSheetDateExpired(period, parsed.updatedAt) &&
+          isPrimarySource(parsed.sourceName)
+        ) {
+          memoryCache.set(period, parsed);
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
     }
 
-    const salt = Utilities.getUuid();
-    const passwordHash = hashPasswordWithSalt(password, salt);
-    usersSheet.appendRow([
-      userId,
-      passwordHash,
-      salt,
-      name,
-      'user',
-      true,
-      nowKstString(),
-      ''
-    ]);
+    function getFallbackArchive(period) {
+      const mem = memoryCache.get(period);
+      if (mem && Array.isArray(mem.items) && mem.items.length > 0) {
+        return mem;
+      }
+      try {
+        const raw = sessionStorage.getItem(`${CACHE_KEY_PREFIX}${period}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }
 
-    return {
-      ok: true,
-      user: { userId, name, role: 'user', active: true }
+    function setCachedRanking(period, items, sourceName, updatedAt) {
+      const payload = { items, sourceName, updatedAt: updatedAt || '', ts: Date.now() };
+      memoryCache.set(period, payload);
+      try {
+        sessionStorage.setItem(`${CACHE_KEY_PREFIX}${period}`, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    const routes = {
+      '1': 'weeding.html',
+      '2': 'citation.html',
+      '3': 'acquisition.html',
+      '4': 'inventory.html',
+      '5': 'lesson.html',
+      '6': 'label.html',
+      '7': 'my-collection.html'
     };
-  } finally {
-    lock.releaseLock();
-  }
-}
+
+    const params = new URLSearchParams(window.location.search);
+    const targetPage = params.get('page');
+    if (targetPage && routes[targetPage]) {
+      window.location.replace(routes[targetPage]);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeQrModal();
+        closeBookModal();
+        closeLoginModal();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (routes[e.key]) {
+        window.location.href = routes[e.key];
+      }
+    });
+
+    const QRGenerator = (function () {
+      const EXP = new Uint8Array(256);
+      const LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      function gfMul(a, b) {
+        return a === 0 || b === 0 ? 0 : EXP[(LOG[a] + LOG[b]) % 255];
+      }
+      function polyMul(p, q) {
+        const res = new Uint8Array(p.length + q.length - 1);
+        for (let i = 0; i < p.length; i++) {
+          for (let j = 0; j < q.length; j++) {
+            res[i + j] ^= gfMul(p[i], q[j]);
+          }
+        }
+        return res;
+      }
+      function rsGenerator(ecLen) {
+        let g = new Uint8Array([1]);
+        for (let i = 0; i < ecLen; i++) {
+          g = polyMul(g, new Uint8Array([1, EXP[i]]));
+        }
+        return g;
+      }
+      function rsEncode(data, ecLen) {
+        const gen = rsGenerator(ecLen);
+        const out = new Uint8Array(data.length + ecLen);
+        out.set(data);
+        for (let i = 0; i < data.length; i++) {
+          const factor = out[i];
+          if (factor !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              out[i + j] ^= gfMul(gen[j], factor);
+            }
+          }
+        }
+        return out.slice(data.length);
+      }
+
+      const SPECS = [
+        null,
+        [1, 26, 7, 1],
+        [2, 44, 10, 1],
+        [3, 70, 15, 1],
+        [4, 100, 20, 1],
+        [5, 134, 26, 1],
+        [6, 172, 18, 2],
+        [7, 196, 20, 2],
+        [8, 242, 24, 2],
+        [9, 292, 30, 2],
+        [10, 346, 18, 4]
+      ];
+
+      function buildMatrix(text) {
+        const utf8 = new TextEncoder().encode(text);
+        let chosen = null;
+        for (let v = 1; v < SPECS.length; v++) {
+          const [, totalCw, ecCw, blocks] = SPECS[v];
+          const dataCw = totalCw - ecCw * blocks;
+          const bitCap = dataCw * 8;
+          const countBits = v <= 9 ? 8 : 16;
+          const neededBits = 4 + countBits + utf8.length * 8;
+          if (neededBits <= bitCap) {
+            chosen = { v, totalCw, ecCw, blocks, dataCw, countBits };
+            break;
+          }
+        }
+        if (!chosen) return null;
+
+        const bits = [];
+        function pushBits(val, len) {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+        }
+        pushBits(0b0100, 4);
+        pushBits(utf8.length, chosen.countBits);
+        for (const b of utf8) pushBits(b, 8);
+
+        const maxBits = chosen.dataCw * 8;
+        const termLen = Math.min(4, maxBits - bits.length);
+        pushBits(0, termLen);
+        while (bits.length % 8 !== 0) bits.push(0);
+        const padBytes = [0xec, 0x11];
+        let pIdx = 0;
+        while (bits.length < maxBits) {
+          pushBits(padBytes[pIdx % 2], 8);
+          pIdx++;
+        }
+
+        const dataBytes = new Uint8Array(chosen.dataCw);
+        for (let i = 0; i < chosen.dataCw; i++) {
+          let byte = 0;
+          for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i * 8 + j];
+          dataBytes[i] = byte;
+        }
+
+        const blockLen = Math.floor(chosen.dataCw / chosen.blocks);
+        const extraBlocks = chosen.dataCw % chosen.blocks;
+        const dataBlocks = [];
+        const ecBlocks = [];
+        let cursor = 0;
+        for (let b = 0; b < chosen.blocks; b++) {
+          const len = blockLen + (b >= chosen.blocks - extraBlocks ? 1 : 0);
+          const slice = dataBytes.slice(cursor, cursor + len);
+          cursor += len;
+          dataBlocks.push(slice);
+          ecBlocks.push(rsEncode(slice, chosen.ecCw));
+        }
+
+        const interleaved = [];
+        const maxLen = Math.max(...dataBlocks.map(d => d.length));
+        for (let i = 0; i < maxLen; i++) {
+          for (const d of dataBlocks) if (i < d.length) interleaved.push(d[i]);
+        }
+        for (let i = 0; i < chosen.ecCw; i++) {
+          for (const ec of ecBlocks) interleaved.push(ec[i]);
+        }
+
+        const size = chosen.v * 4 + 17;
+        const grid = Array.from({ length: size }, () => new Int8Array(size));
+        const reserved = Array.from({ length: size }, () => new Uint8Array(size));
+
+        function placeFinder(r0, c0) {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const rr = r0 + r, cc = c0 + c;
+              if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+              const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const border = r === 0 || r === 6 || c === 0 || c === 6;
+              const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              const dark = inBox && (border || center);
+              grid[rr][cc] = dark ? 1 : -1;
+              reserved[rr][cc] = 1;
+            }
+          }
+        }
+        placeFinder(0, 0);
+        placeFinder(0, size - 7);
+        placeFinder(size - 7, 0);
+
+        for (let i = 8; i < size - 8; i++) {
+          const val = i % 2 === 0 ? 1 : -1;
+          if (!reserved[6][i]) { grid[6][i] = val; reserved[6][i] = 1; }
+          if (!reserved[i][6]) { grid[i][6] = val; reserved[i][6] = 1; }
+        }
+        grid[size - 8][8] = 1;
+        reserved[size - 8][8] = 1;
+
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (r < size && c < size) reserved[r][c] = 1;
+          }
+        }
+        for (let i = 0; i < 8; i++) {
+          reserved[i][size - 1 - i] = 1;
+          reserved[size - 1 - i][i] = 1;
+        }
+
+        let bitCursor = 0;
+        const totalBits = interleaved.length * 8;
+        let dir = -1;
+        for (let col = size - 1; col > 0; col -= 2) {
+          if (col === 6) col--;
+          for (let step = 0; step < size; step++) {
+            const r = dir === -1 ? size - 1 - step : step;
+            for (const c of [col, col - 1]) {
+              if (!reserved[r][c]) {
+                let bit = 0;
+                if (bitCursor < totalBits) {
+                  const byteIdx = bitCursor >>> 3;
+                  const bitIdx = 7 - (bitCursor & 7);
+                  bit = (interleaved[byteIdx] >>> bitIdx) & 1;
+                  bitCursor++;
+                }
+                grid[r][c] = bit ? 1 : -1;
+              }
+            }
+          }
+          dir = -dir;
+        }
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!reserved[r][c] && (r + c) % 2 === 0) {
+              grid[r][c] = grid[r][c] === 1 ? -1 : 1;
+            }
+          }
+        }
+
+        const fmtVal = 0b01000;
+        let rem = fmtVal << 10;
+        const poly = 0b10100110111;
+        for (let i = 14; i >= 10; i--) {
+          if ((rem >>> i) & 1) rem ^= poly << (i - 10);
+        }
+        const fmtBits = ((fmtVal << 10) | rem) ^ 0b101010000010010;
+        const coordsA = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+        for (let i = 0; i < 15; i++) {
+          const bit = (fmtBits >>> (14 - i)) & 1;
+          const [r, c] = coordsA[i];
+          grid[r][c] = bit ? 1 : -1;
+        }
+        for (let i = 0; i < 7; i++) {
+          const bit = (fmtBits >>> (14 - i)) & 1;
+          grid[size - 1 - i][8] = bit ? 1 : -1;
+        }
+        for (let i = 7; i < 15; i++) {
+          const bit = (fmtBits >>> (14 - i)) & 1;
+          grid[8][size - 15 + i] = bit ? 1 : -1;
+        }
+
+        return { size, grid };
+      }
+
+      function renderToElement(container, text, pxSize = 210) {
+        container.innerHTML = '';
+        const res = buildMatrix(text);
+        if (!res) {
+          container.textContent = 'URL이 길어 QR 생성 범위를 초과했습니다.';
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        const quiet = 4;
+        const totalCells = res.size + quiet * 2;
+        const scale = Math.max(2, Math.floor(pxSize / totalCells));
+        canvas.width = totalCells * scale;
+        canvas.height = totalCells * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#111111';
+        for (let r = 0; r < res.size; r++) {
+          for (let c = 0; c < res.size; c++) {
+            if (res.grid[r][c] === 1) {
+              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+            }
+          }
+        }
+        container.appendChild(canvas);
+      }
+
+      return { renderToElement };
+    })();
+
+    const qrModal = document.getElementById('qrModal');
+    const qrModalTitle = document.getElementById('qrModalTitle');
+    const qrModalSub = document.getElementById('qrModalSub');
+    const qrCanvasWrap = document.getElementById('qrCanvasWrap');
+    const qrUrlDisplay = document.getElementById('qrUrlDisplay');
+    const qrOpenNewTabBtn = document.getElementById('qrOpenNewTabBtn');
+
+    function openQrModal(relHref, title) {
+      const fullUrl = new URL(relHref, window.location.href).href;
+      qrModalTitle.textContent = `${title} — QR코드`;
+      qrModalSub.textContent = relHref;
+      qrUrlDisplay.textContent = fullUrl;
+      qrOpenNewTabBtn.href = fullUrl;
+      QRGenerator.renderToElement(qrCanvasWrap, fullUrl, 220);
+      qrModal.classList.add('is-open');
+    }
+
+    function closeQrModal() {
+      qrModal.classList.remove('is-open');
+    }
+
+    document.getElementById('closeQrModalBtn').addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (e) => {
+      if (e.target.id === 'qrModal') closeQrModal();
+    });
+
+    document.querySelectorAll('.qr-mini-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openQrModal(btn.dataset.qrHref, btn.dataset.qrTitle);
+      });
+    });
+
+    const bookModal = document.getElementById('bookModal');
+    const bookModalTitle = document.getElementById('bookModalTitle');
+    const bookModalSub = document.getElementById('bookModalSub');
+    const bookPageFrame = document.getElementById('bookPageFrame');
+    const bookOpenNewTabBtn = document.getElementById('bookOpenNewTabBtn');
+    const bookFallbackLink = document.getElementById('bookFallbackLink');
+    const bookSourceInfo = document.getElementById('bookSourceInfo');
+
+    function resolveBookSourceUrl(item, sourceName) {
+      const directUrl = item.detailUrl || item.bookDtlUrl || item.url || item.link || '';
+      if (directUrl && /^https?:\/\//i.test(String(directUrl).trim())) {
+        return String(directUrl).trim();
+      }
+      const isbn = String(item.isbn || item.isbn13 || '').replace(/[^0-9Xx]/g, '');
+      if (isbn) {
+        return `https://data4library.kr/bookV?isbn=${encodeURIComponent(isbn)}`;
+      }
+      const queryText = [item.title, item.author].filter(Boolean).join(' ').trim();
+      if (String(sourceName || '').includes('알라딘')) {
+        return `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchWord=${encodeURIComponent(queryText)}`;
+      }
+      if (String(sourceName || '').includes('교보')) {
+        return `https://search.kyobobook.co.kr/web/search?vPstrKeyWord=${encodeURIComponent(queryText)}`;
+      }
+      return `https://data4library.kr/bookV?searchType=all&searchKeyword=${encodeURIComponent(queryText)}`;
+    }
+
+    function openBookModal(item, sourceName) {
+      const targetUrl = resolveBookSourceUrl(item, sourceName);
+      bookModalTitle.textContent = `#${item.rank} ${item.title}`;
+      bookModalSub.textContent = `${item.author || '저자 미상'} · ${item.meta || ''} · 정보원: ${sourceName || PRIMARY_SOURCE_NAME}`;
+      bookSourceInfo.textContent = `정보원(${sourceName || PRIMARY_SOURCE_NAME}) 도서 페이지`;
+      bookOpenNewTabBtn.href = targetUrl;
+      bookFallbackLink.href = targetUrl;
+      bookPageFrame.src = targetUrl;
+      bookModal.classList.add('is-open');
+    }
+
+    function closeBookModal() {
+      bookModal.classList.remove('is-open');
+      bookPageFrame.src = 'about:blank';
+    }
+
+    document.getElementById('closeBookModalBtn').addEventListener('click', closeBookModal);
+    bookModal.addEventListener('click', (e) => {
+      if (e.target.id === 'bookModal') closeBookModal();
+    });
+
+    let currentPeriod = 'daily';
+    let autoScrollEnabled = false;
+    let switchTimer = null;
+
+    const viewport = document.getElementById('streamViewport');
+    const track = document.getElementById('streamTrack');
+    const badgeEl = document.getElementById('feedModeBadge');
+
+    let isHorizontalMode = false;
+    let halfSpan = 1;
+    let offset = 0;
+    let isHovering = false;
+    let isDragging = false;
+    let activePointerId = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let dragStartCoord = 0;
+    let dragStartOffset = 0;
+    let pressedCard = null;
+    let lastFrameTime = performance.now();
+
+    const DRAG_THRESHOLD_PX = 6;
+
+    function detectAxisMode() {
+      const narrowSquare = window.innerWidth <= 959 && (window.innerWidth / Math.max(1, window.innerHeight)) <= 1.15;
+      isHorizontalMode = narrowSquare;
+    }
+
+    function applyTransform() {
+      if (!autoScrollEnabled || !halfSpan || halfSpan <= 1) return;
+      while (offset < -halfSpan) offset += halfSpan;
+      while (offset > 0) offset -= halfSpan;
+
+      if (isHorizontalMode) {
+        track.style.transform = `translate3d(${offset}px, 0, 0)`;
+      } else {
+        track.style.transform = `translate3d(0, ${offset}px, 0)`;
+      }
+    }
+
+    function measureHalfSpan() {
+      detectAxisMode();
+      if (!autoScrollEnabled) {
+        track.style.transform = 'translate3d(0, 0, 0)';
+        return;
+      }
+      if (isHorizontalMode) {
+        halfSpan = Math.max(1, track.scrollWidth / 2);
+      } else {
+        halfSpan = Math.max(1, track.scrollHeight / 2);
+      }
+      applyTransform();
+    }
+
+    function renderFailure(reasonText = '') {
+      autoScrollEnabled = false;
+      track.style.transform = 'translate3d(0, 0, 0)';
+      badgeEl.classList.remove('is-stale');
+      badgeEl.textContent = '조회 실패';
+      track.innerHTML = `
+        <div class="stream-error-box">
+          <strong>조회 실패</strong>${reasonText ? ` · ${escapeHtml(reasonText)}` : ''}
+        </div>
+      `;
+    }
+
+    function renderItems(items, sourceName, updatedAt, isHistorical = false, enableLoop = true) {
+      autoScrollEnabled = enableLoop && Array.isArray(items) && items.length > 0;
+      const baseDateText = formatBaseDateLabel(updatedAt);
+      const platformText = sourceName || PRIMARY_SOURCE_NAME;
+
+      badgeEl.classList.toggle('is-stale', Boolean(isHistorical));
+      badgeEl.textContent = isHistorical
+        ? `${baseDateText} · ${platformText} (과거 데이터)`
+        : `${baseDateText} · ${platformText}`;
+
+      const bannerHtml = isHistorical
+        ? `<div class="stale-notice-banner">최신 조회 실패 — 과거 데이터(${escapeHtml(baseDateText)} · ${escapeHtml(platformText)})를 표시합니다.</div>`
+        : '';
+
+      const list = autoScrollEnabled ? [...items, ...items] : items;
+      track.innerHTML = bannerHtml + list.map((item, idx) => `
+        <div class="rank-card" data-idx="${idx}" data-source="${escapeHtml(platformText)}" role="button" tabindex="0" title="클릭하면 정보원 도서 페이지를 팝업으로 엽니다">
+          <div class="rank-num">#${escapeHtml(item.rank)}</div>
+          <div class="rank-meta">
+            <div class="rank-book-title">${escapeHtml(item.title)}</div>
+            <div class="rank-book-sub">${escapeHtml(item.author)} · ${escapeHtml(item.meta)}</div>
+          </div>
+          <span class="rank-tag">${escapeHtml(item.tag)}</span>
+        </div>
+      `).join('');
+
+      track.querySelectorAll('.rank-card').forEach((card) => {
+        const idx = Number(card.dataset.idx);
+        const itemObj = list[idx];
+        card._bookItem = itemObj;
+        card._sourceName = platformText;
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (itemObj) openBookModal(itemObj, platformText);
+          }
+        });
+      });
+
+      offset = 0;
+      requestAnimationFrame(() => {
+        measureHalfSpan();
+      });
+    }
+
+    async function requestRankingFromSheet(period, retryPrimary) {
+      const qs = new URLSearchParams({
+        period,
+        refreshIfStale: '1',
+        retryPrimary: retryPrimary ? '1' : '0'
+      });
+      const res = await fetch(`${SHEET_WEBAPP_URL}?${qs.toString()}`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function loadRanking(period) {
+      const cached = getCachedRanking(period);
+      if (cached) {
+        renderItems(cached.items, cached.sourceName, cached.updatedAt, false, true);
+        return;
+      }
+
+      const fallbackRecord = getFallbackArchive(period);
+
+      autoScrollEnabled = false;
+      track.style.transform = 'translate3d(0, 0, 0)';
+      badgeEl.classList.remove('is-stale');
+      badgeEl.textContent = '로딩';
+      track.innerHTML = `
+        <div class="rank-card">
+          <div class="rank-num">...</div>
+          <div class="rank-meta">
+            <div class="rank-book-title">로딩</div>
+            <div class="rank-book-sub">도서 목록을 불러오는 중입니다</div>
+          </div>
+          <span class="rank-tag">로딩</span>
+        </div>
+      `;
+
+      try {
+        let data = await requestRankingFromSheet(period, false);
+
+        const notPrimaryOrExpired =
+          !data ||
+          !data.ok ||
+          !isPrimarySource(data.source) ||
+          isSheetDateExpired(period, data.updatedAt);
+
+        if (notPrimaryOrExpired) {
+          try {
+            const retried = await requestRankingFromSheet(period, true);
+            if (retried && retried.ok && Array.isArray(retried.items) && retried.items.length > 0) {
+              data = retried;
+            }
+          } catch (_) {}
+        }
+
+        if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
+          if (fallbackRecord) {
+            renderItems(fallbackRecord.items, fallbackRecord.sourceName, fallbackRecord.updatedAt, true, true);
+            return;
+          }
+          renderFailure((data && data.error) || '데이터 없음');
+          return;
+        }
+
+        const sourceName = data.source || PRIMARY_SOURCE_NAME;
+        const updatedAt = data.updatedAt || '';
+        const expiredNow = isSheetDateExpired(period, updatedAt);
+
+        setCachedRanking(period, data.items, sourceName, updatedAt);
+        renderItems(data.items, sourceName, updatedAt, expiredNow, true);
+      } catch (err) {
+        if (fallbackRecord) {
+          renderItems(fallbackRecord.items, fallbackRecord.sourceName, fallbackRecord.updatedAt, true, true);
+        } else {
+          renderFailure(err && err.message ? err.message : '조회 실패');
+        }
+      }
+    }
+
+    function switchPeriod(period, btnEl) {
+      currentPeriod = period;
+      document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('is-active'));
+      if (btnEl) btnEl.classList.add('is-active');
+      if (switchTimer) clearTimeout(switchTimer);
+      switchTimer = setTimeout(() => {
+        loadRanking(period);
+      }, 200);
+    }
+
+    function stepStream(now) {
+      const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (autoScrollEnabled && !isHovering && !isDragging && halfSpan > 1) {
+        const speedPxPerSec = isHorizontalMode ? 48 : 36;
+        offset -= speedPxPerSec * dt;
+        applyTransform();
+      }
+      requestAnimationFrame(stepStream);
+    }
+
+    viewport.addEventListener('pointerenter', () => { isHovering = true; });
+    viewport.addEventListener('pointerleave', () => {
+      isHovering = false;
+      if (!isDragging) pressedCard = null;
+    });
+
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      activePointerId = e.pointerId;
+      pointerStartX = e.clientX;
+      pointerStartY = e.clientY;
+      dragStartCoord = isHorizontalMode ? e.clientX : e.clientY;
+      dragStartOffset = offset;
+      isDragging = false;
+      const cardEl = e.target && e.target.closest ? e.target.closest('.rank-card') : null;
+      pressedCard = (cardEl && cardEl._bookItem) ? cardEl : null;
+    });
+
+    viewport.addEventListener('pointermove', (e) => {
+      if (activePointerId !== e.pointerId) return;
+      const dx = e.clientX - pointerStartX;
+      const dy = e.clientY - pointerStartY;
+      const dist = Math.hypot(dx, dy);
+
+      if (!isDragging && dist >= DRAG_THRESHOLD_PX) {
+        if (!autoScrollEnabled) return;
+        isDragging = true;
+        pressedCard = null;
+        viewport.classList.add('is-dragging');
+        try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      if (isDragging && autoScrollEnabled) {
+        const currentCoord = isHorizontalMode ? e.clientX : e.clientY;
+        offset = dragStartOffset + (currentCoord - dragStartCoord);
+        applyTransform();
+      }
+    });
+
+    function finishPointer(e) {
+      if (activePointerId !== e.pointerId) return;
+      const wasDragging = isDragging;
+      const targetCard = pressedCard;
+
+      isDragging = false;
+      activePointerId = null;
+      pressedCard = null;
+      viewport.classList.remove('is-dragging');
+
+      if (wasDragging) {
+        try {
+          if (viewport.hasPointerCapture(e.pointerId)) {
+            viewport.releasePointerCapture(e.pointerId);
+          }
+        } catch (_) {}
+        return;
+      }
+
+      if (targetCard && targetCard._bookItem) {
+        openBookModal(targetCard._bookItem, targetCard._sourceName);
+      }
+    }
+
+    viewport.addEventListener('pointerup', finishPointer);
+    viewport.addEventListener('pointercancel', (e) => {
+      if (activePointerId === e.pointerId) {
+        isDragging = false;
+        activePointerId = null;
+        pressedCard = null;
+        viewport.classList.remove('is-dragging');
+      }
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      if (!autoScrollEnabled) return;
+      e.preventDefault();
+      const delta = isHorizontalMode
+        ? (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : -e.deltaY)
+        : -e.deltaY;
+      offset += delta;
+      applyTransform();
+    }, { passive: false });
+
+    window.addEventListener('resize', measureHalfSpan, { passive: true });
+
+    initAuthSession();
+    loadRanking(currentPeriod);
+    requestAnimationFrame(stepStream);
+  </script>
+</body>
+</html>
