@@ -547,7 +547,7 @@
       disposed: []
     };
 
-    let naruKeywordsCache = { sig: '', keywords: [] };
+    let naruKeywordsCache = { sig: '', keywords: [], sourceLabel: '' };
 
     function escapeHtml(v) {
       return String(v ?? '')
@@ -927,7 +927,7 @@
     }
 
     /* ==========================================================================
-       4. 렌더링 및 현재 장서 구성 시각화 (키워드(정보나루 API) / 워드클라우드 / 노드)
+       4. 렌더링 및 현재 장서 구성 시각화 (키워드(정보나루 API 프록시) / 워드클라우드 / 노드)
        ========================================================================== */
     function updateStats() {
       const curLen = collectionState.current.length;
@@ -1018,7 +1018,7 @@
 
     function extractCurrentTerms() {
       const freq = new Map();
-      const stopWords = new Set(['한국소설', '세계사', '물리학', '미분류', '도서', '소설', '에세이']);
+      const stopWords = new Set(['미분류', '도서', '에세이']);
 
       collectionState.current.forEach(b => {
         const rawTokens = `${b.kdc || ''} ${b.title || ''} ${b.author || ''}`
@@ -1027,58 +1027,58 @@
           .filter(t => t.length >= 2);
 
         rawTokens.forEach(tok => {
-          if (stopWords.has(tok) && !tok.includes('소설') && !tok.includes('역사') && !tok.includes('과학')) return;
+          if (stopWords.has(tok)) return;
           freq.set(tok, (freq.get(tok) || 0) + 1);
         });
       });
 
       return Array.from(freq.entries())
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 18);
+        .slice(0, 20);
     }
 
     async function fetchData4LibraryKeywords() {
       const books = collectionState.current;
       const sig = books.map(b => `${b.isbn}|${b.title}|${b.kdc}`).join('||');
       if (naruKeywordsCache.sig === sig && naruKeywordsCache.keywords.length > 0) {
-        return naruKeywordsCache.keywords;
+        return naruKeywordsCache;
       }
 
-      // 현재 장서에서 첫 번째 유효 ISBN 또는 주제어 선택
-      const firstIsbnBook = books.find(b => cleanIsbn(b.isbn).length >= 10);
+      const validIsbns = Array.from(new Set(
+        books
+          .map(b => cleanIsbn(b.isbn))
+          .filter(s => /^(97[89][0-9]{10}|[0-9]{9}[0-9X])$/.test(s))
+      )).slice(0, 10);
+
       const localFallback = extractCurrentTerms().map(([word, count]) => ({
         word,
-        score: count,
-        origin: '현재 장서 서지 추출'
+        score: count
       }));
 
-      if (!firstIsbnBook) {
-        naruKeywordsCache = { sig, keywords: localFallback };
-        return localFallback;
+      if (validIsbns.length > 0) {
+        try {
+          const res = await postApi('getBookKeywords', { isbns: validIsbns });
+          if (res && res.ok && Array.isArray(res.keywords) && res.keywords.length > 0) {
+            const apiKeywords = res.keywords.map(k => ({
+              word: k.word,
+              score: k.weight
+            }));
+            naruKeywordsCache = {
+              sig,
+              keywords: apiKeywords,
+              sourceLabel: '도서관정보나루 API 키워드'
+            };
+            return naruKeywordsCache;
+          }
+        } catch (_) {}
       }
 
-      // 정보나루 공개 키워드/연계 엔드포인트 시도(실패 시 현재 장서 기반 키워드로 안전 폴백)
-      try {
-        const url = `https://data4library.kr/api/usageTrend?authKey=63d8cad074b6c060781122cc6a22037adf1ff47a430df0eb17b129def15a46f5&isbn13=${encodeURIComponent(cleanIsbn(firstIsbnBook.isbn))}&format=json`;
-        const res = await fetch(url);
-        if (res.ok) {
-          const json = await res.json();
-          const trends = (json && json.response && Array.isArray(json.response.results)) ? json.response.results : [];
-          if (trends.length > 0) {
-            const mapped = trends.slice(0, 10).map((r, i) => ({
-              word: `${firstIsbnBook.title} · ${r.result?.loanCnt ?? (i + 1)}`,
-              score: Number(r.result?.loanCnt) || (10 - i),
-              origin: '정보나루 API'
-            }));
-            const combined = [...mapped, ...localFallback].slice(0, 14);
-            naruKeywordsCache = { sig, keywords: combined };
-            return combined;
-          }
-        }
-      } catch (_) {}
-
-      naruKeywordsCache = { sig, keywords: localFallback };
-      return localFallback;
+      naruKeywordsCache = {
+        sig,
+        keywords: localFallback,
+        sourceLabel: '현재 장서 서지·분류 추출 키워드'
+      };
+      return naruKeywordsCache;
     }
 
     async function renderVisualization() {
@@ -1091,14 +1091,14 @@
       }
 
       if (activeVizMode === 'keyword') {
-        box.innerHTML = '<div style="font-size:0.82rem; font-weight:800; color:#444;">정보나루 API 키워드 및 현재 장서 구성 분석 중...</div>';
-        const kws = await fetchData4LibraryKeywords();
+        box.innerHTML = '<div style="font-size:0.82rem; font-weight:800; color:#444;">도서관정보나루 API에서 현재 장서 핵심 키워드를 불러오는 중...</div>';
+        const kwBundle = await fetchData4LibraryKeywords();
         box.innerHTML = `
           <div style="font-size:0.8rem; font-weight:800; color:#333;">
-            현재 장서 ${books.length}권 기준 키워드(정보나루 API 연동 + 서지 키워드)
+            현재 장서 ${books.length}권 기준 · ${escapeHtml(kwBundle.sourceLabel)}
           </div>
           <div class="keyword-list">
-            ${kws.map(k => `
+            ${kwBundle.keywords.map(k => `
               <span class="kw-chip">
                 <span>#${escapeHtml(k.word)}</span>
                 <span style="background:#ffe666; border:1.5px solid #111; padding:0 5px; font-size:0.72rem;">${escapeHtml(String(k.score))}</span>
@@ -1110,10 +1110,16 @@
       }
 
       if (activeVizMode === 'wordcloud') {
-        const terms = extractCurrentTerms();
+        const kwBundle = await fetchData4LibraryKeywords();
+        const terms = kwBundle.keywords.length
+          ? kwBundle.keywords.map(k => [k.word, Number(k.score) || 1])
+          : extractCurrentTerms();
         const maxC = Math.max(1, ...terms.map(t => t[1]));
         const colors = ['#ffe666', '#7ce7ff', '#9bf685', '#ffa6c9', '#d4b3ff', '#ffb36b'];
         box.innerHTML = `
+          <div style="font-size:0.76rem; font-weight:800; color:#444; margin-bottom:4px;">
+            정보원: ${escapeHtml(kwBundle.sourceLabel)}
+          </div>
           <div class="wordcloud-wrap">
             ${terms.map(([word, count], idx) => {
               const ratio = count / maxC;
