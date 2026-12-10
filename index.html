@@ -99,6 +99,11 @@
       font-weight: 800;
     }
 
+    .desk-tag.is-stale {
+      background: #fff0f3;
+      color: #7a0019;
+    }
+
     .top-title {
       font-size: 1.42rem;
       font-weight: 900;
@@ -293,6 +298,17 @@
         width: 280px;
         flex-shrink: 0;
       }
+    }
+
+    .stale-notice-banner {
+      background: #fff8e1;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #5d4037;
+      margin-bottom: 8px;
     }
 
     .rank-card {
@@ -498,16 +514,25 @@
   <script src="common.js"></script>
   <script>
     const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
+    const PRIMARY_SOURCE_NAME = '도서관정보나루';
     const CACHE_TTL_MS = 30 * 60 * 1000;
     const memoryCache = new Map();
 
-    // 기간별 갱신 유효 기간(일 단위) — 시트 updatedAt 날짜와 비교
     const PERIOD_MAX_AGE_DAYS = {
       daily: 1,
       weekly: 7,
       monthly: 30,
       steady: 30
     };
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function parseUpdatedDate(raw) {
       if (!raw) return null;
@@ -520,6 +545,13 @@
       return isNaN(fb.getTime()) ? null : fb;
     }
 
+    function formatBaseDateLabel(updatedAt) {
+      if (!updatedAt) return '기준일 미상';
+      const str = String(updatedAt).trim();
+      const datePart = str.slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : str;
+    }
+
     function isSheetDateExpired(period, updatedAt) {
       const d = parseUpdatedDate(updatedAt);
       if (!d) return true;
@@ -527,10 +559,21 @@
       return (Date.now() - d.getTime()) >= maxDays * 24 * 60 * 60 * 1000;
     }
 
+    function isPrimarySource(sourceName) {
+      return String(sourceName || '').trim() === PRIMARY_SOURCE_NAME;
+    }
+
     function getCachedRanking(period) {
       const now = Date.now();
       const mem = memoryCache.get(period);
-      if (mem && now - mem.ts < CACHE_TTL_MS && !isSheetDateExpired(period, mem.updatedAt)) {
+      if (
+        mem &&
+        Array.isArray(mem.items) &&
+        mem.items.length > 0 &&
+        now - mem.ts < CACHE_TTL_MS &&
+        !isSheetDateExpired(period, mem.updatedAt) &&
+        isPrimarySource(mem.sourceName)
+      ) {
         return mem;
       }
 
@@ -543,9 +586,26 @@
           Array.isArray(parsed.items) &&
           parsed.items.length > 0 &&
           now - parsed.ts < CACHE_TTL_MS &&
-          !isSheetDateExpired(period, parsed.updatedAt)
+          !isSheetDateExpired(period, parsed.updatedAt) &&
+          isPrimarySource(parsed.sourceName)
         ) {
           memoryCache.set(period, parsed);
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function getFallbackArchive(period) {
+      const mem = memoryCache.get(period);
+      if (mem && Array.isArray(mem.items) && mem.items.length > 0) {
+        return mem;
+      }
+      try {
+        const raw = sessionStorage.getItem(`libteacher_sheet_rank_${period}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
           return parsed;
         }
       } catch (_) {}
@@ -632,29 +692,41 @@
       applyTransform();
     }
 
-    function renderError(message) {
+    function renderFailure(reasonText = '') {
       autoScrollEnabled = false;
       track.style.transform = 'translate3d(0, 0, 0)';
-      badgeEl.textContent = '오류';
+      badgeEl.classList.remove('is-stale');
+      badgeEl.textContent = '조회 실패';
       track.innerHTML = `
         <div class="stream-error-box">
-          <strong>[오류]</strong> ${message}
+          <strong>조회 실패</strong>${reasonText ? ` · ${escapeHtml(reasonText)}` : ''}
         </div>
       `;
     }
 
-    function renderItems(items, sourceName, enableLoop = true) {
-      autoScrollEnabled = enableLoop && items.length > 0;
-      badgeEl.textContent = `출처: ${sourceName}`;
+    function renderItems(items, sourceName, updatedAt, isHistorical = false, enableLoop = true) {
+      autoScrollEnabled = enableLoop && Array.isArray(items) && items.length > 0;
+      const baseDateText = formatBaseDateLabel(updatedAt);
+      const platformText = sourceName || PRIMARY_SOURCE_NAME;
+
+      badgeEl.classList.toggle('is-stale', Boolean(isHistorical));
+      badgeEl.textContent = isHistorical
+        ? `${baseDateText} · ${platformText} (과거 데이터)`
+        : `${baseDateText} · ${platformText}`;
+
+      const bannerHtml = isHistorical
+        ? `<div class="stale-notice-banner">⚠️ 최신 조회 실패 — 과거 데이터(${escapeHtml(baseDateText)} · ${escapeHtml(platformText)})를 표시합니다.</div>`
+        : '';
+
       const list = autoScrollEnabled ? [...items, ...items] : items;
-      track.innerHTML = list.map(item => `
+      track.innerHTML = bannerHtml + list.map(item => `
         <div class="rank-card">
-          <div class="rank-num">#${item.rank}</div>
+          <div class="rank-num">#${escapeHtml(item.rank)}</div>
           <div class="rank-meta">
-            <div class="rank-book-title">${item.title}</div>
-            <div class="rank-book-sub">${item.author} · ${item.meta}</div>
+            <div class="rank-book-title">${escapeHtml(item.title)}</div>
+            <div class="rank-book-sub">${escapeHtml(item.author)} · ${escapeHtml(item.meta)}</div>
           </div>
-          <span class="rank-tag">${item.tag}</span>
+          <span class="rank-tag">${escapeHtml(item.tag)}</span>
         </div>
       `).join('');
       offset = 0;
@@ -663,15 +735,31 @@
       });
     }
 
+    async function requestRankingFromSheet(period, retryPrimary) {
+      const qs = new URLSearchParams({
+        period,
+        refreshIfStale: '1',
+        retryPrimary: retryPrimary ? '1' : '0'
+      });
+      const res = await fetch(`${SHEET_WEBAPP_URL}?${qs.toString()}`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
     async function loadRanking(period) {
       const cached = getCachedRanking(period);
       if (cached) {
-        renderItems(cached.items, cached.sourceName, true);
+        renderItems(cached.items, cached.sourceName, cached.updatedAt, false, true);
         return;
       }
 
+      const fallbackRecord = getFallbackArchive(period);
+
       autoScrollEnabled = false;
       track.style.transform = 'translate3d(0, 0, 0)';
+      badgeEl.classList.remove('is-stale');
       badgeEl.textContent = '로딩';
       track.innerHTML = `
         <div class="rank-card">
@@ -685,27 +773,56 @@
       `;
 
       if (!SHEET_WEBAPP_URL || SHEET_WEBAPP_URL.startsWith('여기에_')) {
-        renderError('SHEET_WEBAPP_URL 미설정');
+        if (fallbackRecord) {
+          renderItems(fallbackRecord.items, fallbackRecord.sourceName, fallbackRecord.updatedAt, true, true);
+        } else {
+          renderFailure('SHEET_WEBAPP_URL 미설정');
+        }
         return;
       }
 
       try {
-        // refreshIfStale=1: 시트 기록 날짜(updatedAt)를 확인해 갱신이 필요한 기간만 갱신 요청
-        const url = `${SHEET_WEBAPP_URL}?period=${encodeURIComponent(period)}&refreshIfStale=1`;
-        const res = await fetch(url);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
-          throw new Error((data && data.error) || '데이터 없음');
+        let data = await requestRankingFromSheet(period, false);
+
+        // 1순위 조회 대상(도서관정보나루)이 아니거나 기준일이 만료된 경우 1순위 재조회 요청
+        const notPrimaryOrExpired =
+          !data ||
+          !data.ok ||
+          !isPrimarySource(data.source) ||
+          isSheetDateExpired(period, data.updatedAt);
+
+        if (notPrimaryOrExpired) {
+          try {
+            const retried = await requestRankingFromSheet(period, true);
+            if (retried && retried.ok && Array.isArray(retried.items) && retried.items.length > 0) {
+              data = retried;
+            }
+          } catch (_) {
+            // 재조회 실패 시 기존 응답 또는 과거 데이터로 폴백
+          }
         }
 
-        const sourceName = data.source || '도서관정보나루';
-        setCachedRanking(period, data.items, sourceName, data.updatedAt || '');
-        renderItems(data.items, sourceName, true);
+        if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
+          if (fallbackRecord) {
+            renderItems(fallbackRecord.items, fallbackRecord.sourceName, fallbackRecord.updatedAt, true, true);
+            return;
+          }
+          renderFailure((data && data.error) || '데이터 없음');
+          return;
+        }
+
+        const sourceName = data.source || PRIMARY_SOURCE_NAME;
+        const updatedAt = data.updatedAt || '';
+        const expiredNow = isSheetDateExpired(period, updatedAt);
+
+        setCachedRanking(period, data.items, sourceName, updatedAt);
+        renderItems(data.items, sourceName, updatedAt, expiredNow, true);
       } catch (err) {
-        renderError(err && err.message ? err.message : '조회 실패');
+        if (fallbackRecord) {
+          renderItems(fallbackRecord.items, fallbackRecord.sourceName, fallbackRecord.updatedAt, true, true);
+        } else {
+          renderFailure(err && err.message ? err.message : '조회 실패');
+        }
       }
     }
 
