@@ -1,0 +1,148 @@
+function findAdminRowByPassword(usersSheet, password) {
+  if (!password || usersSheet.getLastRow() < 2) return null;
+  const rows = usersSheet.getRange(2, 1, usersSheet.getLastRow() - 1, 8).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    const role = String(rows[i][4] || 'user').trim();
+    const active = rows[i][5] === true || String(rows[i][5]).toUpperCase() === 'TRUE';
+    if (role !== 'admin' || !active) continue;
+    const salt = String(rows[i][2] || '');
+    const expectedHash = String(rows[i][1] || '');
+    if (hashPasswordWithSalt(password, salt) === expectedHash) {
+      return {
+        rowNumber: i + 2,
+        userId: String(rows[i][0]).trim(),
+        name: String(rows[i][3] || ''),
+        role: 'admin',
+        active: true
+      };
+    }
+  }
+  return null;
+}
+
+function handleLogin(ss, payload) {
+  const mode = String(payload.mode || 'user').trim();
+
+  if (mode === 'guest') {
+    return {
+      ok: true,
+      mode: 'guest',
+      canSave: false,
+      user: {
+        userId: 'guest',
+        name: '공용 모드 (저장 불가)',
+        role: 'guest'
+      }
+    };
+  }
+
+  const password = String(payload.password || '');
+  const rawUserId = String(payload.userId || '').trim();
+  const { usersSheet } = ensureSystemSheets(ss);
+
+  // 관리자 모드에서 아이디 없이 암호만 입력한 경우
+  if (mode === 'admin' && !rawUserId) {
+    if (!password) {
+      return { ok: false, error: '관리자 암호를 입력해 주세요.' };
+    }
+    const adminUser = findAdminRowByPassword(usersSheet, password);
+    if (!adminUser) {
+      return { ok: false, error: '관리자 암호가 일치하지 않습니다.' };
+    }
+    usersSheet.getRange(adminUser.rowNumber, 8).setValue(nowKstString());
+    const { token, session } = createSessionToken(adminUser);
+    return {
+      ok: true,
+      mode: 'admin',
+      canSave: true,
+      token,
+      expiresInSec: SESSION_TTL_SEC,
+      user: {
+        userId: session.userId,
+        name: session.name,
+        role: 'admin'
+      }
+    };
+  }
+
+  if (!rawUserId || !password) {
+    return { ok: false, error: '아이디와 비밀번호를 모두 입력해 주세요.' };
+  }
+
+  const user = findUserRow(usersSheet, rawUserId);
+  if (!user || !user.active) {
+    return { ok: false, error: '존재하지 않는 아이디이거나 비밀번호가 일치하지 않습니다.' };
+  }
+
+  if (hashPasswordWithSalt(password, user.salt) !== user.passwordHash) {
+    return { ok: false, error: '존재하지 않는 아이디이거나 비밀번호가 일치하지 않습니다.' };
+  }
+
+  if (mode === 'admin' && user.role !== 'admin') {
+    return { ok: false, error: '관리자 권한이 없는 계정입니다.' };
+  }
+
+  usersSheet.getRange(user.rowNumber, 8).setValue(nowKstString());
+  const { token, session } = createSessionToken(user);
+
+  return {
+    ok: true,
+    mode: session.role,
+    canSave: true,
+    token,
+    expiresInSec: SESSION_TTL_SEC,
+    user: {
+      userId: session.userId,
+      name: session.name,
+      role: session.role
+    }
+  };
+}
+
+function handleSignup(ss, payload) {
+  const userId = String(payload.userId || '').trim();
+  const name = String(payload.name || '').trim();
+  const password = String(payload.password || '');
+
+  if (!/^[a-zA-Z0-9._-]{3,30}$/.test(userId)) {
+    return { ok: false, error: '아이디는 영문, 숫자, ., _, - 조합 3~30자로 입력해 주세요.' };
+  }
+  if (userId.toLowerCase() === 'guest' || userId.toLowerCase() === 'admin') {
+    return { ok: false, error: '사용할 수 없는 아이디입니다.' };
+  }
+  if (!name) {
+    return { ok: false, error: '이름 또는 학교명을 입력해 주세요.' };
+  }
+  if (password.length < 4) {
+    return { ok: false, error: '비밀번호는 4자 이상이어야 합니다.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const { usersSheet } = ensureSystemSheets(ss);
+    if (findUserRow(usersSheet, userId)) {
+      return { ok: false, error: '이미 사용 중인 아이디입니다.' };
+    }
+
+    const salt = Utilities.getUuid();
+    const passwordHash = hashPasswordWithSalt(password, salt);
+    usersSheet.appendRow([
+      userId,
+      passwordHash,
+      salt,
+      name,
+      'user',
+      true,
+      nowKstString(),
+      ''
+    ]);
+
+    return {
+      ok: true,
+      user: { userId, name, role: 'user', active: true }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
