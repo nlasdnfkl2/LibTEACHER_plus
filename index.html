@@ -133,7 +133,7 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 6px;
-      padding: 16px 16px;
+      padding: 15px 16px;
       border: var(--border-thick);
       box-shadow: var(--shadow-md);
       text-decoration: none;
@@ -167,6 +167,12 @@
       gap: 6px;
     }
 
+    .nav-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .nav-tag {
       background: var(--black);
       color: #ffffff;
@@ -180,8 +186,26 @@
       font-size: 0.68rem;
       font-weight: 800;
       padding: 1px 6px;
-      background: rgba(255, 255, 255, 0.82);
+      background: rgba(255, 255, 255, 0.85);
       border: 2px solid var(--black);
+    }
+
+    .qr-mini-btn {
+      background: #ffffff;
+      color: var(--black);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 1px 7px;
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 900;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+
+    .qr-mini-btn:hover {
+      background: #111111;
+      color: #ffffff;
     }
 
     .nav-title {
@@ -319,6 +343,13 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .rank-card:hover {
+      background: #fffdf5;
+      transform: translate(-1px, -1px);
     }
 
     .rank-num {
@@ -399,8 +430,160 @@
       font-weight: 800;
     }
 
+    /* 기존 스타일 팝업 모달 (QR / 정보원 도서 페이지) */
+    .lib-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 9990;
+    }
+
+    .lib-modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .lib-modal-window {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border: var(--border-thick);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lib-modal-window.is-wide {
+      max-width: 920px;
+      height: min(84vh, 760px);
+    }
+
+    .lib-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--yellow);
+      border-bottom: 3px solid var(--black);
+    }
+
+    .lib-modal-window.is-wide .lib-modal-header {
+      background: var(--cyan);
+    }
+
+    .lib-modal-title-group {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .lib-modal-title {
+      font-size: 0.98rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-modal-sub {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #222222;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-modal-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .lib-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      color: var(--black);
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      padding: 5px 9px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .lib-icon-btn:hover {
+      background: #111111;
+      color: #ffffff;
+    }
+
+    .lib-modal-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      overflow: auto;
+    }
+
+    .lib-modal-window.is-wide .lib-modal-body {
+      padding: 0;
+      flex: 1;
+      align-items: stretch;
+      gap: 0;
+      position: relative;
+    }
+
+    .qr-box {
+      padding: 12px;
+      background: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 4px 4px 0 var(--black);
+    }
+
+    .qr-url-text {
+      width: 100%;
+      background: #f3efe6;
+      border: 2px solid var(--black);
+      padding: 7px 10px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      word-break: break-all;
+    }
+
+    .book-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+    }
+
+    .frame-fallback-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 14px;
+      background: #faf8f2;
+      border-bottom: 2px solid var(--black);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
     @media print {
-      .ranking-panel, .copyleft-footer { display: none !important; }
+      .ranking-panel, .copyleft-footer, .lib-modal-backdrop { display: none !important; }
     }
   </style>
 </head>
@@ -428,7 +611,10 @@
         <a href="weeding.html" class="nav-btn weeding btn-shine" data-hotkey="1">
           <div class="nav-top-line">
             <span class="nav-tag">COLLECTION</span>
-            <span class="nav-shortcut">KEY [1]</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="weeding.html" data-qr-title="장서 제적 관리" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [1]</span>
+            </div>
           </div>
           <span class="nav-title">장서 제적 관리</span>
           <span class="nav-desc">제적 판별 · 7% 상한 · 폐기 사유서</span>
@@ -436,7 +622,10 @@
         <a href="citation.html" class="nav-btn citation btn-shine" data-hotkey="2">
           <div class="nav-top-line">
             <span class="nav-tag">CITATION</span>
-            <span class="nav-shortcut">KEY [2]</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="citation.html" data-qr-title="출처·참고문헌 관리" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [2]</span>
+            </div>
           </div>
           <span class="nav-title">출처·참고문헌 관리</span>
           <span class="nav-desc">ISBN/DOI 조회 · 보고서 출처 표기</span>
@@ -444,7 +633,10 @@
         <a href="acquisition.html" class="nav-btn acquisition btn-shine" data-hotkey="3">
           <div class="nav-top-line">
             <span class="nav-tag">ACQUISITION</span>
-            <span class="nav-shortcut">KEY [3]</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="acquisition.html" data-qr-title="수서·희망도서 검토" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [3]</span>
+            </div>
           </div>
           <span class="nav-title">수서·희망도서 검토</span>
           <span class="nav-desc">중복·단가 판별 · 운영위 심의목록</span>
@@ -452,7 +644,10 @@
         <a href="inventory.html" class="nav-btn inventory btn-shine" data-hotkey="4">
           <div class="nav-top-line">
             <span class="nav-tag">INVENTORY</span>
-            <span class="nav-shortcut">KEY [4]</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="inventory.html" data-qr-title="장서점검·DLS 대조" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [4]</span>
+            </div>
           </div>
           <span class="nav-title">장서점검·DLS 대조</span>
           <span class="nav-desc">바코드 스캔 대조 · 분실·배가오류</span>
@@ -460,7 +655,10 @@
         <a href="lesson.html" class="nav-btn lesson btn-shine" data-hotkey="5">
           <div class="nav-top-line">
             <span class="nav-tag">LESSON KIT</span>
-            <span class="nav-shortcut">KEY [5]</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="lesson.html" data-qr-title="도서관 활용수업 키트" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [5]</span>
+            </div>
           </div>
           <span class="nav-title">도서관 활용수업 키트</span>
           <span class="nav-desc">교과연계 KDC · Big6/KWL 활동지</span>
@@ -468,7 +666,10 @@
         <a href="label.html" class="nav-btn label btn-shine" data-hotkey="6">
           <div class="nav-top-line">
             <span class="nav-tag">LABEL &amp; SIGN</span>
-            <span class="nav-shortcut">KEY [6]</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="label.html" data-qr-title="서가·청구기호 라벨" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [6]</span>
+            </div>
           </div>
           <span class="nav-title">서가·청구기호 라벨</span>
           <span class="nav-desc">KDC 안내판 조판 · A4 즉시 인쇄</span>
@@ -487,7 +688,7 @@
       <div class="ranking-header">
         <div class="ranking-title-wrap">
           <h2 class="ranking-title">
-            <span>📚 국내 도서 순위</span>
+            <span>국내 도서 순위</span>
             <span class="desk-tag" id="feedModeBadge">로딩</span>
           </h2>
         </div>
@@ -505,10 +706,53 @@
     </aside>
   </main>
 
+  <!-- QR코드 팝업 -->
+  <div class="lib-modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="lib-modal-window" id="qrModalWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="qrModalTitle">메뉴 QR코드</div>
+          <div class="lib-modal-sub" id="qrModalSub">바로 접속 링크</div>
+        </div>
+        <div class="lib-modal-actions">
+          <a id="qrOpenNewTabBtn" href="#" target="_blank" rel="noopener noreferrer" class="lib-icon-btn" title="새 탭에서 열기">새 탭 ↗</a>
+          <button type="button" class="lib-icon-btn" id="closeQrModalBtn" aria-label="닫기">닫기</button>
+        </div>
+      </div>
+      <div class="lib-modal-body">
+        <div class="qr-box" id="qrCanvasWrap"></div>
+        <div class="qr-url-text" id="qrUrlDisplay"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 정보원 도서 페이지 팝업 -->
+  <div class="lib-modal-backdrop" id="bookModal" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+    <div class="lib-modal-window is-wide" id="bookModalWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="bookModalTitle">도서 상세 페이지</div>
+          <div class="lib-modal-sub" id="bookModalSub">정보원</div>
+        </div>
+        <div class="lib-modal-actions">
+          <a id="bookOpenNewTabBtn" href="#" target="_blank" rel="noopener noreferrer" class="lib-icon-btn" title="새 탭에서 열기">새 탭에서 열기 ↗</a>
+          <button type="button" class="lib-icon-btn" id="closeBookModalBtn" aria-label="팝업 닫기">닫기</button>
+        </div>
+      </div>
+      <div class="lib-modal-body">
+        <div class="frame-fallback-bar">
+          <span id="bookSourceInfo">외부 정보원 페이지가 팝업 프레임 차단을 걸 경우 [새 탭에서 열기]를 이용하세요.</span>
+          <a id="bookFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="lib-icon-btn">원문 페이지 바로가기 ↗</a>
+        </div>
+        <iframe id="bookPageFrame" class="book-frame" title="정보원 도서 페이지"></iframe>
+      </div>
+    </div>
+  </div>
+
   <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite" style="display:none;">
-    <div>🐸 <strong>개구리 사서 모드 발견!</strong> 오래된 장서는 정리하고, 튼튼한 출처만 남기는 중.</div>
+    <div><strong>개구리 사서 모드</strong> — 오래된 장서는 정리하고, 튼튼한 출처만 남깁니다.</div>
     <span class="frog-ascii">  @..@       (o  o)
- ( >__< )     ^^  ^^   개굴!</span>
+ ( >__< )     ^^  ^^</span>
   </aside>
 
   <script src="common.js"></script>
@@ -636,6 +880,11 @@
     }
 
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeQrModal();
+        closeBookModal();
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -644,6 +893,345 @@
       }
     });
 
+    /* --- QR코드 모달 (외부 의존성 없이 canvas/SVG 방식으로 QR 매트릭스 생성) --- */
+    // 경량 QR 코드 생성기 (Byte mode, Version 1~6 자동 선택)
+    const QRGenerator = (function () {
+      const EXP = new Uint8Array(256);
+      const LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      function gfMul(a, b) {
+        return a === 0 || b === 0 ? 0 : EXP[(LOG[a] + LOG[b]) % 255];
+      }
+      function polyMul(p, q) {
+        const res = new Uint8Array(p.length + q.length - 1);
+        for (let i = 0; i < p.length; i++) {
+          for (let j = 0; j < q.length; j++) {
+            res[i + j] ^= gfMul(p[i], q[j]);
+          }
+        }
+        return res;
+      }
+      function rsGenerator(ecLen) {
+        let g = new Uint8Array([1]);
+        for (let i = 0; i < ecLen; i++) {
+          g = polyMul(g, new Uint8Array([1, EXP[i]]));
+        }
+        return g;
+      }
+      function rsEncode(data, ecLen) {
+        const gen = rsGenerator(ecLen);
+        const out = new Uint8Array(data.length + ecLen);
+        out.set(data);
+        for (let i = 0; i < data.length; i++) {
+          const factor = out[i];
+          if (factor !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              out[i + j] ^= gfMul(gen[j], factor);
+            }
+          }
+        }
+        return out.slice(data.length);
+      }
+
+      // [version, totalCodewords, ecCodewordsPerBlock, numBlocks]
+      const SPECS = [
+        null,
+        [1, 26, 7, 1],
+        [2, 44, 10, 1],
+        [3, 70, 15, 1],
+        [4, 100, 20, 1],
+        [5, 134, 26, 1],
+        [6, 172, 18, 2],
+        [7, 196, 20, 2],
+        [8, 242, 24, 2],
+        [9, 292, 30, 2],
+        [10, 346, 18, 4]
+      ];
+
+      function buildMatrix(text) {
+        const utf8 = new TextEncoder().encode(text);
+        let chosen = null;
+        for (let v = 1; v < SPECS.length; v++) {
+          const [, totalCw, ecCw, blocks] = SPECS[v];
+          const dataCw = totalCw - ecCw * blocks;
+          const bitCap = dataCw * 8;
+          const countBits = v <= 9 ? 8 : 16;
+          const neededBits = 4 + countBits + utf8.length * 8;
+          if (neededBits <= bitCap) {
+            chosen = { v, totalCw, ecCw, blocks, dataCw, countBits };
+            break;
+          }
+        }
+        if (!chosen) return null;
+
+        const bits = [];
+        function pushBits(val, len) {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+        }
+        pushBits(0b0100, 4);
+        pushBits(utf8.length, chosen.countBits);
+        for (const b of utf8) pushBits(b, 8);
+
+        const maxBits = chosen.dataCw * 8;
+        const termLen = Math.min(4, maxBits - bits.length);
+        pushBits(0, termLen);
+        while (bits.length % 8 !== 0) bits.push(0);
+        const padBytes = [0xec, 0x11];
+        let pIdx = 0;
+        while (bits.length < maxBits) {
+          pushBits(padBytes[pIdx % 2], 8);
+          pIdx++;
+        }
+
+        const dataBytes = new Uint8Array(chosen.dataCw);
+        for (let i = 0; i < chosen.dataCw; i++) {
+          let byte = 0;
+          for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i * 8 + j];
+          dataBytes[i] = byte;
+        }
+
+        const blockLen = Math.floor(chosen.dataCw / chosen.blocks);
+        const extraBlocks = chosen.dataCw % chosen.blocks;
+        const dataBlocks = [];
+        const ecBlocks = [];
+        let cursor = 0;
+        for (let b = 0; b < chosen.blocks; b++) {
+          const len = blockLen + (b >= chosen.blocks - extraBlocks ? 1 : 0);
+          const slice = dataBytes.slice(cursor, cursor + len);
+          cursor += len;
+          dataBlocks.push(slice);
+          ecBlocks.push(rsEncode(slice, chosen.ecCw));
+        }
+
+        const interleaved = [];
+        const maxLen = Math.max(...dataBlocks.map(d => d.length));
+        for (let i = 0; i < maxLen; i++) {
+          for (const d of dataBlocks) if (i < d.length) interleaved.push(d[i]);
+        }
+        for (let i = 0; i < chosen.ecCw; i++) {
+          for (const ec of ecBlocks) interleaved.push(ec[i]);
+        }
+
+        const size = chosen.v * 4 + 17;
+        const grid = Array.from({ length: size }, () => new Int8Array(size)); // 0 empty, 1 dark, -1 light
+        const reserved = Array.from({ length: size }, () => new Uint8Array(size));
+
+        function placeFinder(r0, c0) {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const rr = r0 + r, cc = c0 + c;
+              if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+              const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const border = r === 0 || r === 6 || c === 0 || c === 6;
+              const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              const dark = inBox && (border || center);
+              grid[rr][cc] = dark ? 1 : -1;
+              reserved[rr][cc] = 1;
+            }
+          }
+        }
+        placeFinder(0, 0);
+        placeFinder(0, size - 7);
+        placeFinder(size - 7, 0);
+
+        for (let i = 8; i < size - 8; i++) {
+          const val = i % 2 === 0 ? 1 : -1;
+          if (!reserved[6][i]) { grid[6][i] = val; reserved[6][i] = 1; }
+          if (!reserved[i][6]) { grid[i][6] = val; reserved[i][6] = 1; }
+        }
+        grid[size - 8][8] = 1;
+        reserved[size - 8][8] = 1;
+
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (r < size && c < size) reserved[r][c] = 1;
+          }
+        }
+        for (let i = 0; i < 8; i++) {
+          reserved[i][size - 1 - i] = 1;
+          reserved[size - 1 - i][i] = 1;
+        }
+
+        let bitCursor = 0;
+        const totalBits = interleaved.length * 8;
+        let dir = -1;
+        for (let col = size - 1; col > 0; col -= 2) {
+          if (col === 6) col--;
+          for (let step = 0; step < size; step++) {
+            const r = dir === -1 ? size - 1 - step : step;
+            for (const c of [col, col - 1]) {
+              if (!reserved[r][c]) {
+                let bit = 0;
+                if (bitCursor < totalBits) {
+                  const byteIdx = bitCursor >>> 3;
+                  const bitIdx = 7 - (bitCursor & 7);
+                  bit = (interleaved[byteIdx] >>> bitIdx) & 1;
+                  bitCursor++;
+                }
+                grid[r][c] = bit ? 1 : -1;
+              }
+            }
+          }
+          dir = -dir;
+        }
+
+        // Mask 0: (r + c) % 2 === 0
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!reserved[r][c] && (r + c) % 2 === 0) {
+              grid[r][c] = grid[r][c] === 1 ? -1 : 1;
+            }
+          }
+        }
+
+        // Format info for ECC L (01) and Mask 0 (000) -> 01000 -> BCH (15,5)
+        const fmtVal = 0b01000;
+        let rem = fmtVal << 10;
+        const poly = 0b10100110111;
+        for (let i = 14; i >= 10; i--) {
+          if ((rem >>> i) & 1) rem ^= poly << (i - 10);
+        }
+        const fmtBits = ((fmtVal << 10) | rem) ^ 0b101010000010010;
+        const coordsA = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+        for (let i = 0; i < 15; i++) {
+          const bit = (fmtBits >>> (14 - i)) & 1;
+          const [r, c] = coordsA[i];
+          grid[r][c] = bit ? 1 : -1;
+        }
+        for (let i = 0; i < 7; i++) {
+          const bit = (fmtBits >>> (14 - i)) & 1;
+          grid[size - 1 - i][8] = bit ? 1 : -1;
+        }
+        for (let i = 7; i < 15; i++) {
+          const bit = (fmtBits >>> (14 - i)) & 1;
+          grid[8][size - 15 + i] = bit ? 1 : -1;
+        }
+
+        return { size, grid };
+      }
+
+      function renderToElement(container, text, pxSize = 210) {
+        container.innerHTML = '';
+        const res = buildMatrix(text);
+        if (!res) {
+          container.textContent = 'URL이 길어 QR 생성 범위를 초과했습니다.';
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        const quiet = 4;
+        const totalCells = res.size + quiet * 2;
+        const scale = Math.max(2, Math.floor(pxSize / totalCells));
+        canvas.width = totalCells * scale;
+        canvas.height = totalCells * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#111111';
+        for (let r = 0; r < res.size; r++) {
+          for (let c = 0; c < res.size; c++) {
+            if (res.grid[r][c] === 1) {
+              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+            }
+          }
+        }
+        container.appendChild(canvas);
+      }
+
+      return { renderToElement };
+    })();
+
+    const qrModal = document.getElementById('qrModal');
+    const qrModalTitle = document.getElementById('qrModalTitle');
+    const qrModalSub = document.getElementById('qrModalSub');
+    const qrCanvasWrap = document.getElementById('qrCanvasWrap');
+    const qrUrlDisplay = document.getElementById('qrUrlDisplay');
+    const qrOpenNewTabBtn = document.getElementById('qrOpenNewTabBtn');
+
+    function openQrModal(relHref, title) {
+      const fullUrl = new URL(relHref, window.location.href).href;
+      qrModalTitle.textContent = `${title} — QR코드`;
+      qrModalSub.textContent = relHref;
+      qrUrlDisplay.textContent = fullUrl;
+      qrOpenNewTabBtn.href = fullUrl;
+      QRGenerator.renderToElement(qrCanvasWrap, fullUrl, 220);
+      qrModal.classList.add('is-open');
+    }
+
+    function closeQrModal() {
+      qrModal.classList.remove('is-open');
+    }
+
+    document.getElementById('closeQrModalBtn').addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (e) => {
+      if (e.target === qrModal) closeQrModal();
+    });
+
+    document.querySelectorAll('.qr-mini-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openQrModal(btn.dataset.qrHref, btn.dataset.qrTitle);
+      });
+    });
+
+    /* --- 정보원 도서 페이지 팝업 --- */
+    const bookModal = document.getElementById('bookModal');
+    const bookModalTitle = document.getElementById('bookModalTitle');
+    const bookModalSub = document.getElementById('bookModalSub');
+    const bookPageFrame = document.getElementById('bookPageFrame');
+    const bookOpenNewTabBtn = document.getElementById('bookOpenNewTabBtn');
+    const bookFallbackLink = document.getElementById('bookFallbackLink');
+    const bookSourceInfo = document.getElementById('bookSourceInfo');
+
+    function resolveBookSourceUrl(item, sourceName) {
+      const directUrl = item.url || item.link || item.detailUrl || '';
+      if (directUrl && /^https?:\/\//i.test(String(directUrl).trim())) {
+        return String(directUrl).trim();
+      }
+      const isbn = String(item.isbn || item.isbn13 || '').replace(/[^0-9Xx]/g, '');
+      if (isbn) {
+        return `https://data4library.kr/bookV?isbn=${encodeURIComponent(isbn)}`;
+      }
+      const queryText = [item.title, item.author].filter(Boolean).join(' ').trim();
+      if (String(sourceName || '').includes('알라딘')) {
+        return `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchWord=${encodeURIComponent(queryText)}`;
+      }
+      if (String(sourceName || '').includes('교보')) {
+        return `https://search.kyobobook.co.kr/web/search?vPstrKeyWord=${encodeURIComponent(queryText)}`;
+      }
+      return `https://data4library.kr/search?searchType=all&searchKeyword=${encodeURIComponent(queryText)}`;
+    }
+
+    function openBookModal(item, sourceName) {
+      const targetUrl = resolveBookSourceUrl(item, sourceName);
+      bookModalTitle.textContent = `#${item.rank} ${item.title}`;
+      bookModalSub.textContent = `${item.author || '저자 미상'} · ${item.meta || ''} · 정보원: ${sourceName || PRIMARY_SOURCE_NAME}`;
+      bookSourceInfo.textContent = `정보원(${sourceName || PRIMARY_SOURCE_NAME}) 도서 페이지`;
+      bookOpenNewTabBtn.href = targetUrl;
+      bookFallbackLink.href = targetUrl;
+      bookPageFrame.src = targetUrl;
+      bookModal.classList.add('is-open');
+    }
+
+    function closeBookModal() {
+      bookModal.classList.remove('is-open');
+      bookPageFrame.src = 'about:blank';
+    }
+
+    document.getElementById('closeBookModalBtn').addEventListener('click', closeBookModal);
+    bookModal.addEventListener('click', (e) => {
+      if (e.target === bookModal) closeBookModal();
+    });
+
+    /* --- 순위 스트림 & 드래그/클릭 처리 --- */
     let currentPeriod = 'daily';
     let autoScrollEnabled = false;
     let switchTimer = null;
@@ -657,6 +1245,7 @@
     let offset = 0;
     let isHovering = false;
     let isDragging = false;
+    let dragMovedDist = 0;
     let dragStartCoord = 0;
     let dragStartOffset = 0;
     let lastFrameTime = performance.now();
@@ -715,12 +1304,12 @@
         : `${baseDateText} · ${platformText}`;
 
       const bannerHtml = isHistorical
-        ? `<div class="stale-notice-banner">⚠️ 최신 조회 실패 — 과거 데이터(${escapeHtml(baseDateText)} · ${escapeHtml(platformText)})를 표시합니다.</div>`
+        ? `<div class="stale-notice-banner">최신 조회 실패 — 과거 데이터(${escapeHtml(baseDateText)} · ${escapeHtml(platformText)})를 표시합니다.</div>`
         : '';
 
       const list = autoScrollEnabled ? [...items, ...items] : items;
-      track.innerHTML = bannerHtml + list.map(item => `
-        <div class="rank-card">
+      track.innerHTML = bannerHtml + list.map((item, idx) => `
+        <div class="rank-card" data-idx="${idx}" role="button" tabindex="0" title="클릭하면 정보원 도서 페이지를 팝업으로 엽니다">
           <div class="rank-num">#${escapeHtml(item.rank)}</div>
           <div class="rank-meta">
             <div class="rank-book-title">${escapeHtml(item.title)}</div>
@@ -729,6 +1318,22 @@
           <span class="rank-tag">${escapeHtml(item.tag)}</span>
         </div>
       `).join('');
+
+      track.querySelectorAll('.rank-card').forEach((card) => {
+        const idx = Number(card.dataset.idx);
+        const itemObj = list[idx];
+        card.addEventListener('click', () => {
+          if (dragMovedDist >= 6) return;
+          if (itemObj) openBookModal(itemObj, platformText);
+        });
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (itemObj) openBookModal(itemObj, platformText);
+          }
+        });
+      });
+
       offset = 0;
       requestAnimationFrame(() => {
         measureHalfSpan();
@@ -784,7 +1389,6 @@
       try {
         let data = await requestRankingFromSheet(period, false);
 
-        // 1순위 조회 대상(도서관정보나루)이 아니거나 기준일이 만료된 경우 1순위 재조회 요청
         const notPrimaryOrExpired =
           !data ||
           !data.ok ||
@@ -797,9 +1401,7 @@
             if (retried && retried.ok && Array.isArray(retried.items) && retried.items.length > 0) {
               data = retried;
             }
-          } catch (_) {
-            // 재조회 실패 시 기존 응답 또는 과거 데이터로 폴백
-          }
+          } catch (_) {}
         }
 
         if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
@@ -859,6 +1461,7 @@
     });
 
     viewport.addEventListener('pointerdown', (e) => {
+      dragMovedDist = 0;
       if (!autoScrollEnabled) return;
       isDragging = true;
       viewport.classList.add('is-dragging');
@@ -871,6 +1474,7 @@
       if (!isDragging || !autoScrollEnabled) return;
       const currentCoord = isHorizontalMode ? e.clientX : e.clientY;
       const delta = currentCoord - dragStartCoord;
+      dragMovedDist = Math.max(dragMovedDist, Math.abs(delta));
       offset = dragStartOffset + delta;
       applyTransform();
     });
@@ -882,6 +1486,7 @@
       if (e && viewport.hasPointerCapture(e.pointerId)) {
         viewport.releasePointerCapture(e.pointerId);
       }
+      setTimeout(() => { dragMovedDist = 0; }, 0);
     }
 
     viewport.addEventListener('pointerup', endDrag);
