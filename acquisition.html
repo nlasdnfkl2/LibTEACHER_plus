@@ -24,7 +24,7 @@
       background: var(--bg);
       color: var(--black);
       padding: 24px;
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
     }
     .topbar {
@@ -53,10 +53,15 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      font-family: inherit;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
     }
     .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
     .btn.primary { background: var(--yellow); }
     .btn.success { background: var(--green); }
+    .btn.sm { padding: 5px 10px; font-size: 0.78rem; box-shadow: 2px 2px 0 var(--black); }
+    .btn.sm.active-filter { background: var(--yellow); }
+
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -69,11 +74,19 @@
       border: var(--border);
       box-shadow: var(--shadow);
       padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
     }
     .card h2 {
       font-size: 1.05rem;
       font-weight: 900;
-      margin-bottom: 10px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -84,15 +97,17 @@
       font-size: 0.72rem;
       padding: 2px 7px;
     }
+    .line-count { font-size: 0.76rem; font-weight: 800; color: #444; }
     textarea {
       width: 100%;
       height: 150px;
       border: 2px solid var(--black);
       padding: 10px;
-      font-family: inherit;
-      font-size: 0.85rem;
+      font-family: "D2Coding", monospace;
+      font-size: 0.84rem;
       resize: vertical;
       margin-top: 8px;
+      background: #fffdf9;
     }
     .stats-bar {
       display: grid;
@@ -100,6 +115,7 @@
       gap: 12px;
       margin-bottom: 20px;
     }
+    @media (max-width: 768px) { .stats-bar { grid-template-columns: repeat(2, 1fr); } }
     .stat-box {
       background: #fff;
       border: var(--border);
@@ -107,8 +123,28 @@
       text-align: center;
       box-shadow: 4px 4px 0 var(--black);
     }
-    .stat-num { font-size: 1.6rem; font-weight: 900; }
-    .stat-label { font-size: 0.78rem; font-weight: 700; color: #444; }
+    .stat-num { font-size: 1.55rem; font-weight: 900; }
+    .stat-label { font-size: 0.78rem; font-weight: 700; color: #333; margin-top: 2px; }
+    .stat-sub { font-size: 0.74rem; font-weight: 800; margin-top: 4px; color: #222; }
+
+    .report-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .filter-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], input[type="number"] {
+      border: 2px solid var(--black);
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: #fff;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -121,13 +157,14 @@
       padding: 10px 12px;
       text-align: left;
     }
-    th { background: #eeeae0; font-weight: 900; }
+    th { background: #eeeae0; font-weight: 900; white-space: nowrap; }
     .status-pill {
       display: inline-block;
       padding: 2px 8px;
       border: 2px solid var(--black);
       font-weight: 800;
       font-size: 0.75rem;
+      white-space: nowrap;
     }
     .st-ok { background: var(--green); }
     .st-dup { background: var(--red); }
@@ -135,14 +172,23 @@
     .controls {
       display: flex;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
       flex-wrap: wrap;
       align-items: center;
     }
+    .limit-inputs {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-left: auto;
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
     @media print {
       .no-print { display: none !important; }
-      body { padding: 0; background: #fff; }
-      .card, table { box-shadow: none; }
+      body { padding: 0; background: #fff; max-width: none; }
+      .card, table, .stat-box { box-shadow: none; border: 2px solid #000; }
     }
   </style>
 </head>
@@ -158,45 +204,73 @@
       <span class="badge">ACQUISITION // LibTEACHER+</span>
       <h1>수서·희망도서 자동 검토기</h1>
     </div>
-    <div style="display:flex; gap:8px;">
-      <button class="btn" onclick="loadSampleData()">샘플 데이터 채우기</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn" onclick="loadSampleData()">샘플 데이터 채우기</button>
+      <button type="button" class="btn" onclick="clearAllData()">입력 초기화</button>
       <a href="index.html" class="btn">← 메인으로</a>
     </div>
   </header>
 
   <section class="grid-2 no-print">
-    <div class="card">
-      <h2><span class="badge">STEP 1</span> 기존 소장목록 (DLS 추출)</h2>
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-head">
+        <h2><span class="badge">STEP 1</span> 기존 소장목록 (DLS 추출)</h2>
+        <span class="line-count" id="ownedCount">0건 입력됨</span>
+      </div>
       <p style="font-size:0.82rem; color:#444;">형식: <code>ISBN, 서명</code> (한 줄에 한 권씩 붙여넣기 또는 CSV 업로드)</p>
       <input type="file" id="ownedFile" accept=".csv,.txt" style="margin-top:8px; font-size:0.8rem;" onchange="handleFileUpload(event, 'ownedInput')">
-      <textarea id="ownedInput" placeholder="9788936434120, 아몬드&#10;9788954682152, 작별하지 않는다&#10;9791191043761, 세이노의 가르침"></textarea>
+      <textarea id="ownedInput" oninput="updateCounts(); saveState();" placeholder="9788936434120, 아몬드&#10;9788954682152, 작별하지 않는다&#10;9791191043761, 세이노의 가르침"></textarea>
     </div>
-    <div class="card">
-      <h2><span class="badge">STEP 2</span> 희망도서 신청 내역</h2>
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-head">
+        <h2><span class="badge">STEP 2</span> 희망도서 신청 내역</h2>
+        <span class="line-count" id="wishCount">0건 입력됨</span>
+      </div>
       <p style="font-size:0.82rem; color:#444;">형식: <code>ISBN, 서명, 저자, 출판사, 정가, 신청자</code></p>
       <input type="file" id="wishFile" accept=".csv,.txt" style="margin-top:8px; font-size:0.8rem;" onchange="handleFileUpload(event, 'wishInput')">
-      <textarea id="wishInput" placeholder="9788936434120, 아몬드, 손원평, 창비, 14000, 20312 김민준&#10;9788932039985, 일인칭 단수, 무라카미 하루키, 문학동네, 15500, 10504 이서연"></textarea>
+      <textarea id="wishInput" oninput="updateCounts(); saveState();" placeholder="9788936434120, 아몬드, 손원평, 창비, 14000, 20312 김민준&#10;9788932039985, 일인칭 단수, 무라카미 하루키, 문학동네, 15500, 10504 이서연"></textarea>
     </div>
   </section>
 
-  <div class="controls no-print">
-    <button class="btn primary" onclick="analyzeBooks()">🔍 중복·적합성 일괄 검토 실행</button>
-    <button class="btn success" onclick="exportApprovedCSV()">📥 심의용 구입예정목록 CSV 다운로드</button>
-    <button class="btn" onclick="window.print()">🖨️ 운영위 심의안 인쇄</button>
-    <label style="font-size:0.84rem; font-weight:800; margin-left:auto;">
-      단가 상한선(원): <input type="number" id="priceLimit" value="35000" style="width:90px; padding:4px; border:2px solid #111; font-weight:800;">
-    </label>
+  <div class="controls no-print" style="margin-top:20px;">
+    <button type="button" class="btn primary" onclick="analyzeBooks()">중복·적합성 일괄 검토 실행</button>
+    <button type="button" class="btn success" onclick="exportApprovedCSV()">심의용 구입예정목록 CSV</button>
+    <button type="button" class="btn" onclick="window.print()">운영위 심의안 인쇄</button>
+    <div class="limit-inputs">
+      <label>
+        단가 상한선(원):
+        <input type="number" id="priceLimit" value="35000" min="0" step="1000" style="width:95px;" onchange="saveState(); if(reviewedList.length) analyzeBooks();">
+      </label>
+      <label>
+        수서 예산(원, 선택):
+        <input type="number" id="budgetLimit" placeholder="미입력 시 무제한" min="0" step="10000" style="width:125px;" onchange="saveState(); refreshBudgetStatus();">
+      </label>
+    </div>
   </div>
 
   <section class="stats-bar">
-    <div class="stat-box"><div class="stat-num" id="cntTotal">0</div><div class="stat-label">총 신청 권수</div></div>
+    <div class="stat-box"><div class="stat-num" id="cntTotal">0</div><div class="stat-label">총 신청 건수</div></div>
     <div class="stat-box" style="background:var(--green);"><div class="stat-num" id="cntOk">0</div><div class="stat-label">구입 적격</div></div>
     <div class="stat-box" style="background:var(--red);"><div class="stat-num" id="cntDup">0</div><div class="stat-label">기소장·신청중복</div></div>
-    <div class="stat-box" style="background:var(--cyan);"><div class="stat-num" id="sumPrice">0원</div><div class="stat-label">적격 도서 예상 예산</div></div>
+    <div class="stat-box" style="background:var(--cyan);" id="budgetBox">
+      <div class="stat-num" id="sumPrice">0원</div>
+      <div class="stat-label">적격 도서 예상 예산</div>
+      <div class="stat-sub" id="budgetSub">예산 한도 미설정</div>
+    </div>
   </section>
 
   <div class="card">
-    <h2 style="margin-bottom:14px;">학교도서관운영위원회 수서 심의 검토 결과표</h2>
+    <div class="report-top">
+      <h2>학교도서관운영위원회 수서 심의 검토 결과표</h2>
+      <div class="filter-group no-print">
+        <button type="button" class="btn sm active-filter" data-filter="ALL" onclick="setFilter('ALL', this)">전체</button>
+        <button type="button" class="btn sm" data-filter="적격" onclick="setFilter('적격', this)">구입 적격</button>
+        <button type="button" class="btn sm" data-filter="제외" onclick="setFilter('제외', this)">제외(기소장·중복)</button>
+        <button type="button" class="btn sm" data-filter="보류" onclick="setFilter('보류', this)">보류(단가·심의)</button>
+        <input type="text" id="searchQuery" placeholder="서명·ISBN·신청자 검색" oninput="renderResultTable()">
+      </div>
+    </div>
+
     <div style="overflow-x:auto;">
       <table id="resultTable">
         <thead>
@@ -212,7 +286,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">데이터를 입력한 뒤 [일괄 검토 실행] 버튼을 눌러주세요.</td></tr>
+          <tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">데이터를 입력한 뒤 [중복·적합성 일괄 검토 실행] 버튼을 눌러주세요.</td></tr>
         </tbody>
       </table>
     </div>
@@ -220,7 +294,10 @@
 
   <script src="common.js"></script>
   <script>
+    const STORAGE_KEY = 'libteacher_acquisition_v1';
     let reviewedList = [];
+    let currentFilter = 'ALL';
+    let currentBudgetSum = 0;
 
     function handleFileUpload(e, targetId) {
       const file = e.target.files[0];
@@ -228,8 +305,61 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         document.getElementById(targetId).value = ev.target.result;
+        updateCounts();
+        saveState();
       };
       reader.readAsText(file, 'UTF-8');
+    }
+
+    function updateCounts() {
+      const ownedCount = document.getElementById('ownedInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+      const wishCount = document.getElementById('wishInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+      document.getElementById('ownedCount').textContent = `${ownedCount}건 입력됨`;
+      document.getElementById('wishCount').textContent = `${wishCount}건 입력됨`;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          owned: document.getElementById('ownedInput').value,
+          wish: document.getElementById('wishInput').value,
+          priceLimit: document.getElementById('priceLimit').value,
+          budgetLimit: document.getElementById('budgetLimit').value
+        }));
+      } catch (err) {
+        // 스토리지 제한 무시
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.owned) document.getElementById('ownedInput').value = parsed.owned;
+        if (parsed.wish) document.getElementById('wishInput').value = parsed.wish;
+        if (parsed.priceLimit) document.getElementById('priceLimit').value = parsed.priceLimit;
+        if (parsed.budgetLimit) document.getElementById('budgetLimit').value = parsed.budgetLimit;
+        updateCounts();
+      } catch (err) {
+        // 무시
+      }
+    }
+
+    function clearAllData() {
+      document.getElementById('ownedInput').value = '';
+      document.getElementById('wishInput').value = '';
+      reviewedList = [];
+      currentBudgetSum = 0;
+      updateCounts();
+      saveState();
+      document.getElementById('cntTotal').textContent = '0';
+      document.getElementById('cntOk').textContent = '0';
+      document.getElementById('cntDup').textContent = '0';
+      document.getElementById('sumPrice').textContent = '0원';
+      refreshBudgetStatus();
+      document.querySelector('#resultTable tbody').innerHTML =
+        '<tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">데이터를 입력한 뒤 [중복·적합성 일괄 검토 실행] 버튼을 눌러주세요.</td></tr>';
     }
 
     function loadSampleData() {
@@ -247,6 +377,8 @@
         '9791168341234, 물리학자는 영화에서 과학을 본다, 정재승, 어크로스, 17800, 30205 최유나',
         '9788960777330, 만화 원피스 105권 세트, 오다 에이치로, 대원씨아이, 55000, 10822 강도윤'
       ].join('\n');
+      updateCounts();
+      saveState();
       analyzeBooks();
     }
 
@@ -254,33 +386,71 @@
       return (s || '').replace(/[^0-9a-zA-Z가-힣]/g, '').toLowerCase();
     }
 
+    function stripSubtitle(s) {
+      return normalizeStr(String(s || '').split(/[:(\[－—]/)[0]);
+    }
+
+    function refreshBudgetStatus() {
+      const budgetLimitRaw = document.getElementById('budgetLimit').value;
+      const budgetLimit = Number(budgetLimitRaw);
+      const subEl = document.getElementById('budgetSub');
+      const boxEl = document.getElementById('budgetBox');
+
+      if (!budgetLimitRaw || isNaN(budgetLimit) || budgetLimit <= 0) {
+        subEl.textContent = '예산 한도 미설정';
+        boxEl.style.background = 'var(--cyan)';
+        return;
+      }
+
+      const diff = budgetLimit - currentBudgetSum;
+      if (diff >= 0) {
+        subEl.textContent = `잔여 예산: ${diff.toLocaleString()}원 (한도 ${budgetLimit.toLocaleString()}원)`;
+        boxEl.style.background = 'var(--cyan)';
+      } else {
+        subEl.textContent = `예산 초과: ${Math.abs(diff).toLocaleString()}원 (한도 ${budgetLimit.toLocaleString()}원)`;
+        boxEl.style.background = 'var(--red)';
+      }
+    }
+
     function analyzeBooks() {
-      const ownedLines = document.getElementById('ownedInput').value.split(/\r?\n/).filter(Boolean);
-      const wishLines = document.getElementById('wishInput').value.split(/\r?\n/).filter(Boolean);
-      const priceLimit = Number(document.getElementById('priceLimit').value) || 35000;
+      const ownedLines = document.getElementById('ownedInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const wishLines = document.getElementById('wishInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const priceLimit = Number(document.getElementById('priceLimit').value);
+      const hasPriceLimit = !isNaN(priceLimit) && priceLimit > 0;
 
       const ownedIsbns = new Set();
       const ownedTitles = new Set();
 
       ownedLines.forEach(line => {
         const parts = line.split(',').map(p => p.trim());
-        if (parts[0]) ownedIsbns.add(parts[0].replace(/[^0-9Xx]/g, ''));
-        if (parts[1]) ownedTitles.add(normalizeStr(parts[1]));
+        if (parts[0]) ownedIsbns.add(parts[0].replace(/[^0-9Xx]/g, '').toUpperCase());
+        if (parts[1]) {
+          ownedTitles.add(normalizeStr(parts[1]));
+          const baseT = stripSubtitle(parts[1]);
+          if (baseT) ownedTitles.add(baseT);
+        }
       });
 
       const seenWishIsbns = new Set();
+      const seenWishTitles = new Set();
       reviewedList = [];
       let okCount = 0, dupCount = 0, totalBudget = 0;
 
       wishLines.forEach((line, idx) => {
-        const [isbnRaw = '', title = '', author = '-', publisher = '-', priceRaw = '0', requester = '-'] = line.split(',').map(p => p.trim());
-        const isbn = isbnRaw.replace(/[^0-9Xx]/g, '');
-        const price = Number(priceRaw.replace(/[^0-9]/g, '')) || 0;
+        const [isbnRaw = '', title = '', author = '-', publisher = '-', priceRaw = '0', requester = '-'] =
+          line.split(',').map(p => p.trim());
+        const isbn = isbnRaw.replace(/[^0-9Xx]/g, '').toUpperCase();
+        const price = Number(String(priceRaw).replace(/[^0-9]/g, '')) || 0;
         const normTitle = normalizeStr(title);
+        const baseTitle = stripSubtitle(title);
 
         let status = '적격';
         let statusClass = 'st-ok';
         let reason = '구입 가능';
+
+        const isDuplicateWish =
+          (isbn && seenWishIsbns.has(isbn)) ||
+          (!isbn && baseTitle && seenWishTitles.has(baseTitle));
 
         if (isbn && ownedIsbns.has(isbn)) {
           status = '제외(기소장)';
@@ -290,45 +460,111 @@
         } else if (normTitle && ownedTitles.has(normTitle)) {
           status = '보류(유사서명)';
           statusClass = 'st-warn';
-          reason = '동일 서명 소장 확인 필요';
-        } else if (isbn && seenWishIsbns.has(isbn)) {
+          reason = '동일·유사 서명 소장 확인 필요';
+        } else if (baseTitle && ownedTitles.has(baseTitle)) {
+          status = '보류(유사서명)';
+          statusClass = 'st-warn';
+          reason = '주제명 기준 기소장 여부 확인 필요';
+        } else if (isDuplicateWish) {
           status = '제외(중복신청)';
           statusClass = 'st-dup';
-          reason = '금회 희망도서 내 복본 신청';
+          reason = '금회 희망도서 내 중복 신청';
           dupCount++;
-        } else if (price > priceLimit) {
-          status = '보류(고액/세트)';
+        } else if (hasPriceLimit && price > priceLimit) {
+          status = '보류(단가초과)';
           statusClass = 'st-warn';
           reason = `단가 상한(${priceLimit.toLocaleString()}원) 초과`;
         } else if (/만화|코믹|웹툰|라이트노벨/.test(title)) {
           status = '보류(심의대상)';
           statusClass = 'st-warn';
-          reason = '학습만화/만화류 위원회 심의 필요';
+          reason = '만화·웹툰·라이트노벨 위원회 심의 필요';
         } else {
           okCount++;
           totalBudget += price;
         }
 
         if (isbn) seenWishIsbns.add(isbn);
-        reviewedList.push({ no: idx + 1, status, statusClass, isbn, title, author, publisher, price, requester, reason });
+        if (baseTitle) seenWishTitles.add(baseTitle);
+
+        reviewedList.push({
+          no: idx + 1,
+          status,
+          statusClass,
+          isbn,
+          title: title || '-',
+          author: author || '-',
+          publisher: publisher || '-',
+          price,
+          requester: requester || '-',
+          reason
+        });
       });
 
+      currentBudgetSum = totalBudget;
       document.getElementById('cntTotal').textContent = reviewedList.length;
       document.getElementById('cntOk').textContent = okCount;
       document.getElementById('cntDup').textContent = dupCount;
-      document.getElementById('sumPrice').textContent = totalBudget.toLocaleString() + '원';
+      document.getElementById('sumPrice').textContent = `${totalBudget.toLocaleString()}원`;
+      refreshBudgetStatus();
+      renderResultTable();
+    }
 
+    function setFilter(filterKey, btnEl) {
+      currentFilter = filterKey;
+      document.querySelectorAll('.filter-group .btn').forEach(b => b.classList.remove('active-filter'));
+      if (btnEl) btnEl.classList.add('active-filter');
+      renderResultTable();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderResultTable() {
       const tbody = document.querySelector('#resultTable tbody');
-      tbody.innerHTML = reviewedList.map(item => `
+      const q = (document.getElementById('searchQuery').value || '').trim().toLowerCase();
+
+      const filtered = reviewedList.filter(item => {
+        const matchesFilter =
+          currentFilter === 'ALL' ||
+          (currentFilter === '적격' && item.status === '적격') ||
+          (currentFilter === '제외' && item.status.startsWith('제외')) ||
+          (currentFilter === '보류' && item.status.startsWith('보류'));
+
+        const matchesSearch =
+          !q ||
+          item.title.toLowerCase().includes(q) ||
+          item.isbn.toLowerCase().includes(q) ||
+          item.requester.toLowerCase().includes(q) ||
+          item.author.toLowerCase().includes(q);
+
+        return matchesFilter && matchesSearch;
+      });
+
+      if (!reviewedList.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">데이터를 입력한 뒤 [중복·적합성 일괄 검토 실행] 버튼을 눌러주세요.</td></tr>';
+        return;
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#555;">선택한 필터 또는 검색어에 해당하는 도서가 없습니다.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
         <tr>
           <td>${item.no}</td>
-          <td><span class="status-pill ${item.statusClass}">${item.status}</span></td>
-          <td>${item.isbn || '-'}</td>
-          <td><strong>${item.title}</strong></td>
-          <td>${item.author} / ${item.publisher}</td>
+          <td><span class="status-pill ${item.statusClass}">${escapeHtml(item.status)}</span></td>
+          <td>${escapeHtml(item.isbn || '-')}</td>
+          <td><strong>${escapeHtml(item.title)}</strong></td>
+          <td>${escapeHtml(item.author)} / ${escapeHtml(item.publisher)}</td>
           <td>${item.price.toLocaleString()}원</td>
-          <td>${item.requester}</td>
-          <td>${item.reason}</td>
+          <td>${escapeHtml(item.requester)}</td>
+          <td>${escapeHtml(item.reason)}</td>
         </tr>
       `).join('');
     }
@@ -340,14 +576,21 @@
         return;
       }
       const header = '연번,ISBN,서명,저자,출판사,정가,신청자\n';
-      const rows = approved.map((r, i) => `${i + 1},"${r.isbn}","${r.title}","${r.author}","${r.publisher}",${r.price},"${r.requester}"`).join('\n');
+      const rows = approved.map((r, i) =>
+        `${i + 1},"${r.isbn.replace(/"/g, '""')}","${r.title.replace(/"/g, '""')}","${r.author.replace(/"/g, '""')}","${r.publisher.replace(/"/g, '""')}",${r.price},"${r.requester.replace(/"/g, '""')}"`
+      ).join('\n');
       const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = 'LibTEACHER_구입예정도서목록.csv';
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
+
+    loadState();
   </script>
 </body>
 </html>
