@@ -499,13 +499,39 @@
   <script>
     const D4L_AUTH_KEY = '63d8cad074b6c060781122cc6a22037adf1ff47a430df0eb17b129def15a46f5';
     const TARGET_LIMIT = 50;
+    const CACHE_TTL_MS = 30 * 60 * 1000;
+    const memoryCache = new Map();
 
-    // 논문·학술지·학위논문·연구서·비평서 등 제외 필터
     const NON_BOOK_PAPER_REGEX = /(논문|논문집|학위논문|학위|석사|박사|학술지|학술논문|연구논문|논총|논집|학회|학보|회보|저널|연구보고서|조사보고서|심포지엄|세미나|초록|요지|연구|탐구|고찰|비평|사적\s*전개|전개|분석|총서|전집|proceedings|dissertation|thesis|journal|monograph|symposium|colloquium)/i;
 
     function isExcludedPaper(...fields) {
       const combined = fields.filter(Boolean).join(' ');
       return NON_BOOK_PAPER_REGEX.test(combined);
+    }
+
+    function getCachedRanking(period) {
+      const now = Date.now();
+      const mem = memoryCache.get(period);
+      if (mem && now - mem.ts < CACHE_TTL_MS) return mem;
+
+      try {
+        const raw = sessionStorage.getItem(`libteacher_rank_${period}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 && now - parsed.ts < CACHE_TTL_MS) {
+          memoryCache.set(period, parsed);
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function setCachedRanking(period, items, sourceName) {
+      const payload = { items, sourceName, ts: Date.now() };
+      memoryCache.set(period, payload);
+      try {
+        sessionStorage.setItem(`libteacher_rank_${period}`, JSON.stringify(payload));
+      } catch (_) {}
     }
 
     const routes = {
@@ -534,6 +560,7 @@
 
     let currentPeriod = 'daily';
     let autoScrollEnabled = false;
+    let switchTimer = null;
 
     const viewport = document.getElementById('streamViewport');
     const track = document.getElementById('streamTrack');
@@ -710,6 +737,12 @@
     }
 
     async function loadRanking(period) {
+      const cached = getCachedRanking(period);
+      if (cached) {
+        renderItems(cached.items, cached.sourceName, true);
+        return;
+      }
+
       autoScrollEnabled = false;
       track.style.transform = 'translate3d(0, 0, 0)';
       badgeEl.textContent = '로딩';
@@ -728,6 +761,7 @@
 
       try {
         const primaryItems = await fetchPrimaryData4Library(period);
+        setCachedRanking(period, primaryItems, '도서관정보나루');
         renderItems(primaryItems, '도서관정보나루', true);
         return;
       } catch (err) {
@@ -736,10 +770,12 @@
 
       try {
         const secondaryItems = await fetchSecondaryGoogleBooks(period);
+        setCachedRanking(period, secondaryItems, 'Google 도서');
         renderItems(secondaryItems, 'Google 도서', true);
         return;
       } catch (err) {
-        errors.push(`Google 도서: ${err?.message || '조회 실패'}`);
+        const msg = err?.message || '조회 실패';
+        errors.push(msg.includes('429') ? 'Google 도서: HTTP 429 (요청 한도 초과, 잠시 후 재시도)' : `Google 도서: ${msg}`);
       }
 
       renderError(errors.join(' / '));
@@ -749,7 +785,10 @@
       currentPeriod = period;
       document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('is-active'));
       if (btnEl) btnEl.classList.add('is-active');
-      loadRanking(period);
+      if (switchTimer) clearTimeout(switchTimer);
+      switchTimer = setTimeout(() => {
+        loadRanking(period);
+      }, 250);
     }
 
     function stepStream(now) {
