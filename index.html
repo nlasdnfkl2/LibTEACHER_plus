@@ -500,8 +500,8 @@
     const D4L_AUTH_KEY = '63d8cad074b6c060781122cc6a22037adf1ff47a430df0eb17b129def15a46f5';
     const TARGET_LIMIT = 50;
 
-    // 논문·학술지·학위논문·연구보고서·학회자료 제외 필터
-    const NON_BOOK_PAPER_REGEX = /(논문|논문집|학위논문|학위|석사|박사|학술지|학술논문|연구논문|논총|논집|학회|학보|회보|저널|연구보고서|조사보고서|심포지엄|세미나|초록|요지|proceedings|dissertation|thesis|journal|monograph|symposium|colloquium)/i;
+    // 논문·학술지·학위논문·연구서·비평서 등 제외 필터
+    const NON_BOOK_PAPER_REGEX = /(논문|논문집|학위논문|학위|석사|박사|학술지|학술논문|연구논문|논총|논집|학회|학보|회보|저널|연구보고서|조사보고서|심포지엄|세미나|초록|요지|연구|탐구|고찰|비평|사적\s*전개|전개|분석|총서|전집|proceedings|dissertation|thesis|journal|monograph|symposium|colloquium)/i;
 
     function isExcludedPaper(...fields) {
       const combined = fields.filter(Boolean).join(' ');
@@ -660,12 +660,12 @@
 
     async function fetchSecondaryGoogleBooks(period) {
       const queryByPeriod = {
-        daily: '베스트셀러 도서 소설',
-        weekly: '인기도서 과학 에세이',
-        monthly: '추천도서 역사 인문',
-        steady: '스테디셀러 문학 교양'
+        daily: '베스트셀러 소설 에세이',
+        weekly: '인기도서 교양 자기계발',
+        monthly: '추천도서 인문 교양',
+        steady: '스테디셀러 소설 에세이'
       };
-      const q = encodeURIComponent(queryByPeriod[period] || '국내 도서');
+      const q = encodeURIComponent(queryByPeriod[period] || '베스트셀러 도서');
 
       const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=ko&printType=books&maxResults=40`;
       const gbRes = await fetch(gbUrl);
@@ -692,56 +692,6 @@
         const meta = `${pub}${year}`;
 
         if (isExcludedPaper(title, subtitle, categories, authors, pub)) continue;
-
-        filtered.push({
-          rank: filtered.length + 1,
-          title,
-          author: authors,
-          meta,
-          tag: '도서'
-        });
-        if (filtered.length >= TARGET_LIMIT) break;
-      }
-
-      if (filtered.length === 0) {
-        throw new Error('필터 후 결과 없음');
-      }
-      return filtered;
-    }
-
-    async function fetchTertiaryOpenLibrary(period) {
-      const queryByPeriod = {
-        daily: '한국 소설',
-        weekly: '한국 과학',
-        monthly: '한국 역사',
-        steady: '한국 문학'
-      };
-      const q = encodeURIComponent(queryByPeriod[period] || '한국 도서');
-      const olUrl = `https://openlibrary.org/search.json?q=${q}&lang=kor&limit=40`;
-      const olRes = await fetch(olUrl);
-      if (!olRes.ok) {
-        throw new Error(`HTTP ${olRes.status}`);
-      }
-      const olData = await olRes.json();
-      const docs = Array.isArray(olData?.docs) ? olData.docs : [];
-      if (docs.length === 0) {
-        throw new Error('결과 없음');
-      }
-
-      const filtered = [];
-      for (const d of docs) {
-        const title = d.title || '제목 정보 없음';
-        const subtitle = d.subtitle || '';
-        const authors = Array.isArray(d.author_name) && d.author_name.length
-          ? d.author_name.slice(0, 2).join(', ')
-          : '저자 정보 없음';
-        const pub = Array.isArray(d.publisher) && d.publisher.length
-          ? d.publisher[0]
-          : '출판사 정보 없음';
-        const year = d.first_publish_year ? ` · ${d.first_publish_year}` : '';
-        const meta = `${pub}${year}`;
-
-        if (isExcludedPaper(title, subtitle, authors, pub)) continue;
 
         filtered.push({
           rank: filtered.length + 1,
@@ -790,14 +740,6 @@
         return;
       } catch (err) {
         errors.push(`Google 도서: ${err?.message || '조회 실패'}`);
-      }
-
-      try {
-        const tertiaryItems = await fetchTertiaryOpenLibrary(period);
-        renderItems(tertiaryItems, 'Open Library', true);
-        return;
-      } catch (err) {
-        errors.push(`Open Library: ${err?.message || '조회 실패'}`);
       }
 
       renderError(errors.join(' / '));
