@@ -109,6 +109,7 @@
 
     .brutal-badge.sky { background: var(--cyan); }
     .brutal-badge.green { background: var(--green); }
+    .brutal-badge.purple { background: var(--purple, #d4b3ff); }
 
     .source-tag {
       display: inline-block;
@@ -217,13 +218,15 @@
       transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
 
-    .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0px #111111; }
-    .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0px #111111; }
+    .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0px #111111; }
+    .btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0px #111111; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .btn-yellow { background: var(--yellow); }
     .btn-sky { background: var(--cyan); }
     .btn-green { background: var(--green); }
     .btn-pink { background: var(--pink); color: #ffffff; }
+    .btn-purple { background: var(--purple, #d4b3ff); }
     .btn-sm { padding: 7px 12px; font-size: 0.82rem; box-shadow: var(--shadow-sm); }
 
     .candidate-box {
@@ -352,9 +355,10 @@
     <div class="topbar-brand">
       <span class="brand-chip">LIB-TEACHER</span>
       <span class="brutal-badge sky">02 · 출처 관리</span>
+      <span class="brutal-badge purple" id="bib-db-status">DB 상태 확인 중...</span>
     </div>
     <nav class="nav-links" aria-label="페이지 이동">
-      <a href="index.html" class="nav-link-btn">입장 페이지</a>
+      <a href="main.html" class="nav-link-btn">작업실 홈</a>
       <a href="weeding.html" class="nav-link-btn alt">← 장서관리</a>
       <a href="citation.html" class="nav-link-btn active">출처 관리</a>
     </nav>
@@ -364,11 +368,11 @@
     <div class="hero-badge-row">
       <span class="brutal-badge sky">교보문고 · 알라딘 · Google · Apple · Crossref 통합 조회</span>
       <span class="brutal-badge green">한국문헌정보학회지 · APA · MLA</span>
-      <span class="brutal-badge">목록 자동 저장</span>
+      <span class="brutal-badge">목록 저장 · DB 동기화</span>
     </div>
     <h1 class="hero-title">수업·탐구용 자동 출처 생성기</h1>
     <p class="hero-desc">
-      단행본, 학술논문, 웹자료의 서지 정보를 다중 서점·학술 DB에서 중복 없이 통합 조회해 수업 배포용 참고문헌과 본문 내 인용을 생성합니다.
+      단행본, 학술논문, 웹자료의 서지 정보를 다중 서점·학술 DB에서 중복 없이 통합 조회해 수업 배포용 참고문헌과 본문 내 인용을 생성·저장합니다.
     </p>
   </section>
 
@@ -454,6 +458,7 @@
       <button type="button" class="btn btn-yellow btn-shine" id="btn-copy-cite">현재 출처 복사</button>
       <button type="button" class="btn btn-sm" id="btn-copy-intext" style="padding: 11px 16px;">본문 내 인용 복사</button>
       <button type="button" class="btn btn-sky btn-shine" id="btn-add-bib">참고문헌 목록에 추가</button>
+      <button type="button" class="btn btn-purple btn-sm" id="btn-save-bib-db" style="padding: 11px 16px;">목록 DB 저장</button>
     </div>
 
     <div style="margin-top: 28px; padding-top: 18px; border-top: var(--border);">
@@ -490,6 +495,7 @@
 <script src="common.js"></script>
 <script>
   const BIB_STORAGE_KEY = 'lib_teacher_bib_v1';
+  const CITATIONS_DATA_KEY = 'citations_v1';
   const citeType = document.getElementById('cite-type');
   const citeStyle = document.getElementById('cite-style');
   const citeQuery = document.getElementById('cite-query');
@@ -501,6 +507,12 @@
 
   let bibItems = loadSavedBib();
   renderBibList();
+  hydrateCitationsFromStore();
+
+  function updateBibDbStatus(text) {
+    const el = document.getElementById('bib-db-status');
+    if (el) el.textContent = text;
+  }
 
   function loadSavedBib() {
     try {
@@ -511,10 +523,72 @@
     }
   }
 
-  function saveBib() {
+  async function saveBib(syncRemote = false, triggerBtn = null) {
     try {
       localStorage.setItem(BIB_STORAGE_KEY, JSON.stringify(bibItems));
     } catch {}
+
+    if (!window.LibTeacherStore) return;
+    if (!syncRemote) return;
+
+    const prevText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'DB 저장 중...';
+    }
+
+    const res = await window.LibTeacherStore.save(CITATIONS_DATA_KEY, {
+      style: citeStyle.value,
+      items: bibItems
+    }, {
+      label: `참고문헌 목록(${bibItems.length}건)`
+    });
+
+    if (res && res.ok) {
+      const stamp = res.updatedAt ? res.updatedAt.slice(0, 16).replace('T', ' ') : '방금';
+      updateBibDbStatus(`DB 저장됨 (${stamp})`);
+    } else if (res && res.code === 'GUEST_READ_ONLY') {
+      updateBibDbStatus('공용 모드 (DB 저장 불가)');
+    }
+
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = prevText;
+    }
+  }
+
+  async function hydrateCitationsFromStore() {
+    if (!window.LibTeacherStore) return;
+    if (!window.LibTeacherStore.canSave()) {
+      updateBibDbStatus('공용 모드 (DB 저장 불가)');
+    }
+
+    const loaded = await window.LibTeacherStore.load(CITATIONS_DATA_KEY, { fallbackToLocal: true });
+    if (!loaded || !loaded.ok || !loaded.data) {
+      if (window.LibTeacherStore.canSave()) {
+        updateBibDbStatus('개인 계정 연결됨');
+      }
+      return;
+    }
+
+    const saved = loaded.data;
+    if (saved.style && citeStyle.querySelector(`option[value="${saved.style}"]`)) {
+      citeStyle.value = saved.style;
+      citeStyle.dispatchEvent(new Event('change'));
+    }
+
+    if (Array.isArray(saved.items)) {
+      bibItems = saved.items.map(x => String(x || '').trim()).filter(Boolean);
+      try {
+        localStorage.setItem(BIB_STORAGE_KEY, JSON.stringify(bibItems));
+      } catch {}
+      renderBibList();
+    }
+
+    if (window.LibTeacherStore.canSave()) {
+      const stamp = loaded.updatedAt ? loaded.updatedAt.slice(0, 16).replace('T', ' ') : '복원됨';
+      updateBibDbStatus(`DB 불러옴 (${stamp})`);
+    }
   }
 
   function getTodayKoreanStr() {
@@ -1108,7 +1182,10 @@
   }
 
   metaIds.forEach(id => document.getElementById(id).addEventListener('input', updateCitationPreview));
-  citeStyle.addEventListener('change', updateCitationPreview);
+  citeStyle.addEventListener('change', () => {
+    updateCitationPreview();
+    saveBib(false);
+  });
 
   function formatIntextAuthor(authorStr, style) {
     const authors = String(authorStr || '')
@@ -1252,21 +1329,25 @@
     copyTextSafe(intext, `본문 내 인용 "${intext}"을(를) 복사했습니다.`);
   });
 
-  document.getElementById('btn-add-bib').addEventListener('click', () => {
+  document.getElementById('btn-add-bib').addEventListener('click', async () => {
     const out = formatCitation();
     if (!out) return notifyCite('추가할 출처 정보를 먼저 입력하십시오.');
     if (bibItems.includes(out)) return notifyCite('이미 목록에 추가된 참고문헌입니다.');
     bibItems.push(out);
-    saveBib();
     renderBibList();
     notifyCite('누적 참고문헌 목록에 추가했습니다.');
+    await saveBib(window.LibTeacherStore && window.LibTeacherStore.canSave());
   });
 
-  document.getElementById('btn-sort-bib').addEventListener('click', () => {
+  document.getElementById('btn-save-bib-db').addEventListener('click', async (e) => {
+    await saveBib(true, e.currentTarget);
+  });
+
+  document.getElementById('btn-sort-bib').addEventListener('click', async () => {
     bibItems.sort((a, b) => a.localeCompare(b, 'ko'));
-    saveBib();
     renderBibList();
     notifyCite('참고문헌 목록을 가나다/ABC 순으로 정렬했습니다.');
+    await saveBib(window.LibTeacherStore && window.LibTeacherStore.canSave());
   });
 
   document.getElementById('btn-export-txt').addEventListener('click', () => {
@@ -1289,10 +1370,10 @@
     copyTextSafe(bibItems.join('\n'), `총 ${bibItems.length}건의 참고문헌 목록을 클립보드에 복사했습니다.`);
   });
 
-  document.getElementById('btn-clear-bib').addEventListener('click', () => {
+  document.getElementById('btn-clear-bib').addEventListener('click', async () => {
     bibItems = [];
-    saveBib();
     renderBibList();
+    await saveBib(window.LibTeacherStore && window.LibTeacherStore.canSave());
   });
 
   function renderBibList() {
@@ -1317,25 +1398,25 @@
       `;
 
       const textDiv = li.querySelector('.bib-text');
-      textDiv.addEventListener('blur', () => {
+      textDiv.addEventListener('blur', async () => {
         const updated = textDiv.textContent.trim();
         if (updated) {
           bibItems[idx] = updated;
         } else {
           bibItems.splice(idx, 1);
         }
-        saveBib();
         renderBibList();
+        await saveBib(window.LibTeacherStore && window.LibTeacherStore.canSave());
       });
 
       li.querySelector('.btn-copy-item').addEventListener('click', () => {
         copyTextSafe(bibItems[idx], '해당 참고문헌 항목을 복사했습니다.');
       });
 
-      li.querySelector('.btn-del-item').addEventListener('click', () => {
+      li.querySelector('.btn-del-item').addEventListener('click', async () => {
         bibItems.splice(idx, 1);
-        saveBib();
         renderBibList();
+        await saveBib(window.LibTeacherStore && window.LibTeacherStore.canSave());
       });
 
       ul.appendChild(li);
