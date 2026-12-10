@@ -18,6 +18,7 @@
       --pink: #ffa6c9;
       --orange: #ffb36b;
       --purple: #d4b3ff;
+      --red: #ff7b7b;
       --border-thick: 3px solid #111111;
       --shadow-lg: 8px 8px 0 #111111;
       --shadow-md: 5px 5px 0 #111111;
@@ -74,8 +75,16 @@
     .top-meta-row {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
       margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .top-meta-left, .top-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
@@ -103,6 +112,20 @@
       background: #fff0f3;
       color: #7a0019;
     }
+
+    .session-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 2px solid var(--black);
+      padding: 2px 9px;
+      font-size: 0.73rem;
+      font-weight: 900;
+      background: #f3efe6;
+    }
+    .session-badge.is-guest { background: #fff3cd; }
+    .session-badge.is-user { background: var(--green); }
+    .session-badge.is-admin { background: var(--purple); }
 
     .top-title {
       font-size: 1.42rem;
@@ -413,7 +436,10 @@
 
     .copyleft-footer {
       display: flex;
-      justify-content: flex-start;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-top: 2px;
     }
 
@@ -428,6 +454,25 @@
       cursor: pointer;
       font-size: 0.8rem;
       font-weight: 800;
+    }
+
+    .contact-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 2px solid var(--black);
+      padding: 4px 12px;
+      box-shadow: 3px 3px 0 var(--black);
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--black);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .contact-chip:hover {
+      background: var(--yellow);
     }
 
     .lib-modal-backdrop {
@@ -456,6 +501,11 @@
       overflow: hidden;
     }
 
+    .lib-modal-window.is-auth {
+      max-width: 680px;
+      max-height: 90vh;
+    }
+
     .lib-modal-window.is-wide {
       max-width: 920px;
       height: min(84vh, 760px);
@@ -469,6 +519,10 @@
       padding: 12px 16px;
       background: var(--yellow);
       border-bottom: 3px solid var(--black);
+    }
+
+    .lib-modal-window.is-auth .lib-modal-header {
+      background: var(--pink);
     }
 
     .lib-modal-window.is-wide .lib-modal-header {
@@ -522,10 +576,15 @@
       cursor: pointer;
     }
 
-    .lib-icon-btn:hover {
+    .lib-icon-btn:hover:not(:disabled) {
       background: #111111;
       color: #ffffff;
     }
+
+    .lib-icon-btn.primary { background: var(--yellow); }
+    .lib-icon-btn.success { background: var(--green); }
+    .lib-icon-btn.danger { background: var(--red); }
+    .lib-icon-btn.active-tab { background: var(--yellow); }
 
     .lib-modal-body {
       padding: 18px;
@@ -536,6 +595,10 @@
       overflow: auto;
     }
 
+    .lib-modal-window.is-auth .lib-modal-body {
+      align-items: stretch;
+    }
+
     .lib-modal-window.is-wide .lib-modal-body {
       padding: 0;
       flex: 1;
@@ -543,6 +606,93 @@
       gap: 0;
       position: relative;
     }
+
+    .auth-mode-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--black);
+      padding-bottom: 10px;
+    }
+
+    .auth-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 540px) {
+      .auth-form-grid { grid-template-columns: 1fr; }
+    }
+
+    .auth-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .auth-field label {
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .auth-input, .auth-select {
+      border: 2px solid var(--black);
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: #ffffff;
+      width: 100%;
+    }
+
+    .auth-guest-box {
+      background: #fffbe6;
+      border: 2px solid var(--black);
+      padding: 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.5;
+    }
+
+    .auth-feedback {
+      border: 2px solid var(--black);
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: none;
+    }
+    .auth-feedback.is-show { display: block; }
+    .auth-feedback.is-error { background: #fff0f3; color: #7a0019; }
+    .auth-feedback.is-ok { background: #e8fbe4; color: #114718; }
+
+    .admin-section {
+      border-top: 2px solid var(--black);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .admin-table-wrap {
+      overflow: auto;
+      border: 2px solid var(--black);
+      background: #ffffff;
+    }
+
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .admin-table th, .admin-table td {
+      border: 1px solid var(--black);
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .admin-table th { background: #eeeae0; font-weight: 900; }
 
     .qr-box {
       padding: 12px;
@@ -596,11 +746,18 @@
     <div class="hub-column">
       <header class="top-banner anim-pop">
         <div class="top-meta-row">
-          <span class="top-pill">
-            <span class="live-dot" aria-hidden="true"></span>
-            LibTEACHER+ v2.2
-          </span>
-          <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
+          <div class="top-meta-left">
+            <span class="top-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              LibTEACHER+ v2.2
+            </span>
+            <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
+          </div>
+          <div class="top-meta-right">
+            <span class="session-badge is-guest" id="sessionBadge">공용 모드 · 저장 불가</span>
+            <button type="button" class="lib-icon-btn primary" id="openLoginModalBtn">로그인</button>
+            <button type="button" class="lib-icon-btn" id="logoutBtn" style="display:none;">로그아웃</button>
+          </div>
         </div>
         <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
         <p class="top-sub">작업 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~6 단축키 지원)</span></p>
@@ -675,11 +832,14 @@
         </a>
       </nav>
 
-      <footer class="copyleft-footer anim-pop-delay" aria-label="카피레프트 표기">
+      <footer class="copyleft-footer anim-pop-delay" aria-label="카피레프트 및 문의">
         <span class="copyleft-badge" id="copyleftBadge" title="5번 클릭하거나 'frog'를 입력해 보세요">
           <span class="copyleft-symbol" aria-hidden="true">©</span>
           <span>COPYLEFT 태양</span>
         </span>
+        <a href="mailto:nn80300@naver.com" class="contact-chip" id="contactMailLink" title="클릭하면 메일을 열거나 주소를 복사합니다">
+          <span>문의 · nn80300@naver.com</span>
+        </a>
       </footer>
     </div>
 
@@ -704,6 +864,125 @@
       </div>
     </aside>
   </main>
+
+  <!-- 로그인 / 공용 모드 / 관리자 계정 관리 팝업 -->
+  <div class="lib-modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="lib-modal-window is-auth" id="authModalWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="authModalTitle">LibTEACHER+ 로그인 및 모드 선택</div>
+          <div class="lib-modal-sub" id="authModalSub">문의: nn80300@naver.com · 개인 계정으로 각자 데이터 관리</div>
+        </div>
+        <div class="lib-modal-actions">
+          <button type="button" class="lib-icon-btn" id="closeAuthModalBtn" aria-label="닫기">닫기</button>
+        </div>
+      </div>
+      <div class="lib-modal-body">
+        <div class="auth-mode-tabs" role="tablist">
+          <button type="button" class="lib-icon-btn active-tab" data-auth-tab="user" onclick="switchAuthTab('user', this)">개인 계정 로그인</button>
+          <button type="button" class="lib-icon-btn" data-auth-tab="admin" onclick="switchAuthTab('admin', this)">관리자 모드</button>
+          <button type="button" class="lib-icon-btn" data-auth-tab="guest" onclick="switchAuthTab('guest', this)">공용 모드 (저장 불가)</button>
+        </div>
+
+        <div class="auth-feedback" id="authFeedback"></div>
+
+        <!-- 개인 / 관리자 로그인 폼 -->
+        <form id="loginForm" onsubmit="submitLoginForm(event)" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="auth-form-grid">
+            <div class="auth-field">
+              <label for="loginUserId">아이디</label>
+              <input type="text" id="loginUserId" class="auth-input" autocomplete="username" placeholder="예: saseo01 또는 admin" required>
+            </div>
+            <div class="auth-field">
+              <label for="loginPassword">비밀번호</label>
+              <input type="password" id="loginPassword" class="auth-input" autocomplete="current-password" placeholder="비밀번호 입력" required>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:0.75rem; font-weight:700; color:#444;">계정 발급·문의: nn80300@naver.com</span>
+            <button type="submit" class="lib-icon-btn success" id="loginSubmitBtn">로그인</button>
+          </div>
+        </form>
+
+        <!-- 공용 모드 안내 -->
+        <div class="auth-guest-box" id="guestModePanel" style="display:none;">
+          <div><strong>공용 모드 (저장 불가)</strong>로 접속하면 도서 순위 조회 및 도구의 화면 테스트·출력을 이용할 수 있으나, <strong>개인 서버 데이터 저장은 차단</strong>됩니다.</div>
+          <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="lib-icon-btn primary" onclick="activateGuestMode()">공용 모드로 계속하기</button>
+          </div>
+        </div>
+
+        <!-- 로그인 상태: 내 비밀번호 변경 -->
+        <div class="admin-section" id="myAccountSection" style="display:none;">
+          <div style="font-size:0.86rem; font-weight:900;">내 비밀번호 변경 (<span id="currentSessionLabel"></span>)</div>
+          <form id="changePwForm" onsubmit="submitChangePassword(event)" class="auth-form-grid">
+            <div class="auth-field">
+              <label for="curPwInput">현재 비밀번호</label>
+              <input type="password" id="curPwInput" class="auth-input" required>
+            </div>
+            <div class="auth-field">
+              <label for="newPwInput">새 비밀번호 (4자 이상)</label>
+              <input type="password" id="newPwInput" class="auth-input" minlength="4" required>
+            </div>
+            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+              <button type="submit" class="lib-icon-btn primary">비밀번호 변경</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 관리자 전용: 계정 추가 및 관리 -->
+        <div class="admin-section" id="adminConsoleSection" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.9rem;">관리자 계정 관리</strong>
+            <button type="button" class="lib-icon-btn" onclick="loadAdminUsers()">계정 목록 새로고침</button>
+          </div>
+
+          <form id="adminCreateUserForm" onsubmit="submitCreateUser(event)" class="auth-form-grid" style="background:#faf8f2; border:2px solid var(--black); padding:10px;">
+            <div class="auth-field">
+              <label for="newUserId">신규 아이디 (영문·숫자 3~30자)</label>
+              <input type="text" id="newUserId" class="auth-input" placeholder="예: teacher02" required>
+            </div>
+            <div class="auth-field">
+              <label for="newUserName">사용자 이름 / 학교명</label>
+              <input type="text" id="newUserName" class="auth-input" placeholder="예: 홍길동 사서교사" required>
+            </div>
+            <div class="auth-field">
+              <label for="newUserPw">초기 비밀번호 (4자 이상)</label>
+              <input type="password" id="newUserPw" class="auth-input" minlength="4" required>
+            </div>
+            <div class="auth-field">
+              <label for="newUserRole">권한</label>
+              <select id="newUserRole" class="auth-select">
+                <option value="user">일반 사용자 (개인 저장 가능)</option>
+                <option value="admin">관리자 (계정 관리 가능)</option>
+              </select>
+            </div>
+            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+              <button type="submit" class="lib-icon-btn success">+ 계정 추가</button>
+            </div>
+          </form>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>아이디</th>
+                  <th>이름</th>
+                  <th>권한</th>
+                  <th>상태</th>
+                  <th>저장 데이터</th>
+                  <th>관리</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersBody">
+                <tr><td colspan="6" style="text-align:center; padding:12px; color:#666;">계정 목록을 불러오는 중...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- QR코드 팝업 -->
   <div class="lib-modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
@@ -760,6 +1039,7 @@
     const PRIMARY_SOURCE_NAME = '도서관정보나루';
     const CACHE_KEY_PREFIX = 'libteacher_sheet_rank_v2_';
     const CACHE_TTL_MS = 30 * 60 * 1000;
+    const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
     const memoryCache = new Map();
 
     const PERIOD_MAX_AGE_DAYS = {
@@ -778,6 +1058,418 @@
         .replace(/'/g, '&#39;');
     }
 
+    /* ==========================================================================
+       로그인 / 공용 모드 / 관리자 모드 클라이언트
+       ========================================================================== */
+    let currentAuthState = {
+      mode: 'guest',
+      canSave: false,
+      token: '',
+      user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+    };
+    let activeAuthTab = 'user';
+
+    function readSavedAuthSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeSavedAuthSession(state) {
+      try {
+        if (!state || state.mode === 'guest' || !state.token) {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+        } else {
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state));
+        }
+      } catch (_) {}
+    }
+
+    async function callAuthApi(action, extra = {}) {
+      const body = Object.assign({ action }, extra);
+      const res = await fetch(SHEET_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function updateSessionUi() {
+      const badge = document.getElementById('sessionBadge');
+      const loginBtn = document.getElementById('openLoginModalBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const mySec = document.getElementById('myAccountSection');
+      const adminSec = document.getElementById('adminConsoleSection');
+      const curLabel = document.getElementById('currentSessionLabel');
+
+      badge.classList.remove('is-guest', 'is-user', 'is-admin');
+
+      if (currentAuthState.mode === 'admin' && currentAuthState.token) {
+        badge.classList.add('is-admin');
+        badge.textContent = `관리자 · ${currentAuthState.user.name || currentAuthState.user.userId}`;
+        loginBtn.textContent = '계정·관리';
+        logoutBtn.style.display = 'inline-flex';
+        mySec.style.display = 'block';
+        adminSec.style.display = 'flex';
+        curLabel.textContent = `${currentAuthState.user.userId} (관리자)`;
+      } else if (currentAuthState.mode === 'user' && currentAuthState.token) {
+        badge.classList.add('is-user');
+        badge.textContent = `개인 · ${currentAuthState.user.name || currentAuthState.user.userId}`;
+        loginBtn.textContent = '내 계정';
+        logoutBtn.style.display = 'inline-flex';
+        mySec.style.display = 'block';
+        adminSec.style.display = 'none';
+        curLabel.textContent = `${currentAuthState.user.userId} (개인)`;
+      } else {
+        badge.classList.add('is-guest');
+        badge.textContent = '공용 모드 · 저장 불가';
+        loginBtn.textContent = '로그인';
+        logoutBtn.style.display = 'none';
+        mySec.style.display = 'none';
+        adminSec.style.display = 'none';
+      }
+    }
+
+    function setAuthFeedback(msg, type = 'ok') {
+      const el = document.getElementById('authFeedback');
+      if (!msg) {
+        el.className = 'auth-feedback';
+        el.textContent = '';
+        return;
+      }
+      el.className = `auth-feedback is-show ${type === 'error' ? 'is-error' : 'is-ok'}`;
+      el.textContent = msg;
+    }
+
+    function switchAuthTab(tab, btnEl) {
+      activeAuthTab = tab;
+      document.querySelectorAll('[data-auth-tab]').forEach(b => b.classList.remove('active-tab'));
+      if (btnEl) btnEl.classList.add('active-tab');
+      else {
+        const targetBtn = document.querySelector(`[data-auth-tab="${tab}"]`);
+        if (targetBtn) targetBtn.classList.add('active-tab');
+      }
+
+      const loginForm = document.getElementById('loginForm');
+      const guestPanel = document.getElementById('guestModePanel');
+      const submitBtn = document.getElementById('loginSubmitBtn');
+
+      if (tab === 'guest') {
+        loginForm.style.display = 'none';
+        guestPanel.style.display = 'block';
+      } else {
+        loginForm.style.display = 'flex';
+        guestPanel.style.display = 'none';
+        submitBtn.textContent = tab === 'admin' ? '관리자 로그인' : '개인 계정 로그인';
+      }
+      setAuthFeedback('');
+    }
+
+    function openLoginModal(initialTab = 'user') {
+      document.getElementById('authModal').classList.add('is-open');
+      switchAuthTab(initialTab);
+      if (currentAuthState.mode === 'admin' && currentAuthState.token) {
+        loadAdminUsers();
+      }
+    }
+
+    function closeLoginModal() {
+      document.getElementById('authModal').classList.remove('is-open');
+      setAuthFeedback('');
+    }
+
+    document.getElementById('openLoginModalBtn').addEventListener('click', () => {
+      openLoginModal(currentAuthState.mode === 'admin' ? 'admin' : 'user');
+    });
+    document.getElementById('closeAuthModalBtn').addEventListener('click', closeLoginModal);
+    document.getElementById('authModal').addEventListener('click', (e) => {
+      if (e.target.id === 'authModal') closeLoginModal();
+    });
+
+    async function activateGuestMode() {
+      try {
+        await callAuthApi('login', { mode: 'guest' });
+      } catch (_) {}
+      if (currentAuthState.token) {
+        try { await callAuthApi('logout', { token: currentAuthState.token }); } catch (_) {}
+      }
+      currentAuthState = {
+        mode: 'guest',
+        canSave: false,
+        token: '',
+        user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+      };
+      writeSavedAuthSession(null);
+      updateSessionUi();
+      setAuthFeedback('공용 모드로 전환되었습니다. 서버 데이터 저장은 비활성화됩니다.', 'ok');
+    }
+
+    async function submitLoginForm(e) {
+      e.preventDefault();
+      const userId = document.getElementById('loginUserId').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const mode = activeAuthTab === 'admin' ? 'admin' : 'user';
+      const btn = document.getElementById('loginSubmitBtn');
+
+      btn.disabled = true;
+      setAuthFeedback('로그인 정보를 검증하는 중입니다...', 'ok');
+
+      try {
+        const res = await callAuthApi('login', { mode, userId, password });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '로그인에 실패했습니다.', 'error');
+          btn.disabled = false;
+          return;
+        }
+        currentAuthState = {
+          mode: res.mode,
+          canSave: Boolean(res.canSave),
+          token: res.token,
+          user: res.user
+        };
+        writeSavedAuthSession(currentAuthState);
+        document.getElementById('loginPassword').value = '';
+        updateSessionUi();
+        setAuthFeedback(`${res.user.name || res.user.userId}님으로 로그인되었습니다.`, 'ok');
+
+        if (currentAuthState.mode === 'admin') {
+          await loadAdminUsers();
+        }
+      } catch (err) {
+        setAuthFeedback(`로그인 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function logoutSession() {
+      if (currentAuthState.token) {
+        try {
+          await callAuthApi('logout', { token: currentAuthState.token });
+        } catch (_) {}
+      }
+      currentAuthState = {
+        mode: 'guest',
+        canSave: false,
+        token: '',
+        user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+      };
+      writeSavedAuthSession(null);
+      updateSessionUi();
+      setAuthFeedback('로그아웃되어 공용 모드로 전환되었습니다.', 'ok');
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', logoutSession);
+
+    async function submitChangePassword(e) {
+      e.preventDefault();
+      if (!currentAuthState.token) return;
+      const currentPassword = document.getElementById('curPwInput').value;
+      const newPassword = document.getElementById('newPwInput').value;
+
+      try {
+        const res = await callAuthApi('changeMyPassword', {
+          token: currentAuthState.token,
+          currentPassword,
+          newPassword
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '비밀번호 변경 실패', 'error');
+          return;
+        }
+        document.getElementById('changePwForm').reset();
+        setAuthFeedback('비밀번호가 변경되었습니다.', 'ok');
+      } catch (err) {
+        setAuthFeedback(`변경 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function loadAdminUsers() {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      const tbody = document.getElementById('adminUsersBody');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:12px;">불러오는 중...</td></tr>';
+
+      try {
+        const res = await callAuthApi('adminListUsers', { token: currentAuthState.token });
+        if (!res || !res.ok || !Array.isArray(res.users)) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:12px; color:#7a0019;">${escapeHtml((res && res.error) || '조회 실패')}</td></tr>`;
+          return;
+        }
+        if (!res.users.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:12px;">등록된 계정이 없습니다.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = res.users.map(u => {
+          const isSelf = String(u.userId).toLowerCase() === String(currentAuthState.user.userId || '').toLowerCase();
+          const savedText = Array.isArray(u.savedKeys) && u.savedKeys.length ? u.savedKeys.join(', ') : '-';
+          return `
+            <tr>
+              <td><strong>${escapeHtml(u.userId)}</strong></td>
+              <td>${escapeHtml(u.name)}</td>
+              <td>${u.role === 'admin' ? '관리자' : '일반'}</td>
+              <td>${u.active ? '활성' : '비활성'}</td>
+              <td>${escapeHtml(savedText)}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="lib-icon-btn" onclick="adminToggleActive('${escapeHtml(u.userId)}', ${!u.active})" ${isSelf ? 'disabled' : ''}>${u.active ? '비활성' : '활성'}</button>
+                <button type="button" class="lib-icon-btn" onclick="adminResetPassword('${escapeHtml(u.userId)}')">비번초기화</button>
+                <button type="button" class="lib-icon-btn danger" onclick="adminDeleteAccount('${escapeHtml(u.userId)}')" ${isSelf ? 'disabled' : ''}>삭제</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:12px; color:#7a0019;">${escapeHtml(err && err.message ? err.message : '오류')}</td></tr>`;
+      }
+    }
+
+    async function submitCreateUser(e) {
+      e.preventDefault();
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+
+      const userId = document.getElementById('newUserId').value.trim();
+      const name = document.getElementById('newUserName').value.trim();
+      const password = document.getElementById('newUserPw').value;
+      const role = document.getElementById('newUserRole').value;
+
+      try {
+        const res = await callAuthApi('adminCreateUser', {
+          token: currentAuthState.token,
+          userId,
+          name,
+          password,
+          role
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '계정 생성 실패', 'error');
+          return;
+        }
+        document.getElementById('adminCreateUserForm').reset();
+        setAuthFeedback(`계정 "${userId}"이(가) 추가되었습니다.`, 'ok');
+        await loadAdminUsers();
+      } catch (err) {
+        setAuthFeedback(`계정 추가 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function adminToggleActive(targetUserId, nextActive) {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      try {
+        const res = await callAuthApi('adminUpdateUser', {
+          token: currentAuthState.token,
+          targetUserId,
+          active: Boolean(nextActive)
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '상태 변경 실패', 'error');
+          return;
+        }
+        setAuthFeedback(`${targetUserId} 계정 상태가 변경되었습니다.`, 'ok');
+        await loadAdminUsers();
+      } catch (err) {
+        setAuthFeedback(`상태 변경 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function adminResetPassword(targetUserId) {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      const newPassword = prompt(`${targetUserId} 계정의 새 비밀번호(4자 이상)를 입력하세요:`);
+      if (!newPassword) return;
+      try {
+        const res = await callAuthApi('adminUpdateUser', {
+          token: currentAuthState.token,
+          targetUserId,
+          newPassword
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '비밀번호 초기화 실패', 'error');
+          return;
+        }
+        setAuthFeedback(`${targetUserId} 비밀번호가 초기화되었습니다.`, 'ok');
+      } catch (err) {
+        setAuthFeedback(`초기화 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function adminDeleteAccount(targetUserId) {
+      if (currentAuthState.mode !== 'admin' || !currentAuthState.token) return;
+      if (!confirm(`"${targetUserId}" 계정과 해당 계정의 저장 데이터를 삭제할까요?`)) return;
+      try {
+        const res = await callAuthApi('adminDeleteUser', {
+          token: currentAuthState.token,
+          targetUserId,
+          deleteUserData: true
+        });
+        if (!res || !res.ok) {
+          setAuthFeedback((res && res.error) || '계정 삭제 실패', 'error');
+          return;
+        }
+        setAuthFeedback(`${targetUserId} 계정이 삭제되었습니다.`, 'ok');
+        await loadAdminUsers();
+      } catch (err) {
+        setAuthFeedback(`삭제 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      }
+    }
+
+    async function initAuthSession() {
+      const saved = readSavedAuthSession();
+      if (!saved || !saved.token) {
+        updateSessionUi();
+        return;
+      }
+      try {
+        const res = await callAuthApi('verifySession', { token: saved.token });
+        if (res && res.ok && res.user) {
+          currentAuthState = {
+            mode: res.user.role === 'admin' ? 'admin' : 'user',
+            canSave: true,
+            token: saved.token,
+            user: res.user
+          };
+          writeSavedAuthSession(currentAuthState);
+        } else {
+          writeSavedAuthSession(null);
+        }
+      } catch (_) {}
+      updateSessionUi();
+    }
+
+    window.LibTeacherAuth = {
+      getSession: () => Object.assign({}, currentAuthState),
+      canSave: () => Boolean(currentAuthState.canSave && currentAuthState.token && currentAuthState.mode !== 'guest'),
+      openLoginModal,
+      saveUserData: async (dataKey, data) => {
+        if (!currentAuthState.canSave || !currentAuthState.token || currentAuthState.mode === 'guest') {
+          return { ok: false, code: 'GUEST_READ_ONLY', error: '공용 모드에서는 저장할 수 없습니다. 로그인해 주세요.' };
+        }
+        return callAuthApi('saveUserData', { token: currentAuthState.token, dataKey, data });
+      },
+      loadUserData: async (dataKey = '') => {
+        if (!currentAuthState.token || currentAuthState.mode === 'guest') {
+          return { ok: false, error: '공용 모드에서는 개인 데이터를 불러올 수 없습니다.' };
+        }
+        return callAuthApi('loadUserData', { token: currentAuthState.token, dataKey });
+      }
+    };
+
+    /* 문의 이메일 클릭 시 복사 + 메일 링크 동작 */
+    document.getElementById('contactMailLink').addEventListener('click', () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('nn80300@naver.com').catch(() => {});
+        }
+      } catch (_) {}
+    });
+
+    /* ==========================================================================
+       기존 도서 랭킹 · QR · 단축키 로직
+       ========================================================================== */
     function parseUpdatedDate(raw) {
       if (!raw) return null;
       const str = String(raw).trim();
@@ -883,6 +1575,7 @@
       if (e.key === 'Escape') {
         closeQrModal();
         closeBookModal();
+        closeLoginModal();
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1538,6 +2231,7 @@
 
     window.addEventListener('resize', measureHalfSpan, { passive: true });
 
+    initAuthSession();
     loadRanking(currentPeriod);
     requestAnimationFrame(stepStream);
   </script>
