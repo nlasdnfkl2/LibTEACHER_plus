@@ -13,6 +13,8 @@
       --black: #111111;
       --purple: #d4b3ff;
       --yellow: #ffe666;
+      --cyan: #7ce7ff;
+      --green: #9bf685;
       --border: 3px solid #111111;
       --shadow: 6px 6px 0 #111111;
     }
@@ -21,7 +23,7 @@
       background: var(--bg);
       color: var(--black);
       padding: 24px;
-      max-width: 1100px;
+      max-width: 1140px;
       margin: 0 auto;
     }
     .topbar {
@@ -48,16 +50,44 @@
       cursor: pointer;
       text-decoration: none;
       color: var(--black);
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
     }
     .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
     .btn.primary { background: var(--yellow); }
+    .btn.cyan { background: var(--cyan); }
+    .btn.green { background: var(--green); }
+    .btn.sm { padding: 5px 9px; font-size: 0.78rem; box-shadow: 2px 2px 0 var(--black); }
+
     .panel {
       background: #fff;
       border: var(--border);
       box-shadow: var(--shadow);
       padding: 20px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .panel h2 { font-size: 1rem; font-weight: 900; }
+
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .mode-tab.active {
+      background: var(--yellow);
+    }
+
     .kdc-presets {
       display: flex;
       flex-wrap: wrap;
@@ -70,25 +100,73 @@
       font-weight: 800;
       font-size: 0.8rem;
       cursor: pointer;
+      font-family: inherit;
     }
+    .preset-chip:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 2px 2px 0 var(--black);
+    }
+
     .custom-row {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
       align-items: center;
     }
-    input, select {
+    input[type="text"], select, textarea {
       border: 2px solid var(--black);
       padding: 8px 10px;
       font-family: inherit;
       font-weight: 700;
       font-size: 0.85rem;
+      background: #fff;
     }
+    textarea {
+      width: 100%;
+      height: 86px;
+      font-family: "D2Coding", monospace;
+      margin-top: 8px;
+    }
+
+    .batch-box {
+      display: none;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 2px dashed #bbb;
+    }
+    .batch-box.show { display: block; }
+
+    .sheet-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 0.83rem;
+      font-weight: 800;
+    }
+
+    /* 인쇄판 그리드 */
     .print-sheet {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 16px;
     }
+    .print-sheet.cols-1 { grid-template-columns: 1fr; }
+    .print-sheet.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .print-sheet.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .print-sheet.cols-5 { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+
+    @media (max-width: 768px) {
+      .print-sheet.cols-2,
+      .print-sheet.cols-4,
+      .print-sheet.cols-5 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* 1) 서가 안내판 스타일 */
     .shelf-sign {
       background: #fff;
       border: 4px solid var(--black);
@@ -97,6 +175,7 @@
       min-height: 130px;
       position: relative;
       page-break-inside: avoid;
+      break-inside: avoid;
     }
     .sign-code {
       width: 120px;
@@ -106,8 +185,10 @@
       justify-content: center;
       border-right: 4px solid var(--black);
       font-weight: 900;
-      font-size: 2.1rem;
+      font-size: 2rem;
       padding: 10px;
+      text-align: center;
+      word-break: keep-all;
     }
     .sign-body {
       flex: 1;
@@ -118,21 +199,78 @@
     }
     .sign-title { font-size: 1.45rem; font-weight: 900; }
     .sign-sub { font-size: 0.85rem; font-weight: 700; color: #333; margin-top: 4px; }
-    .del-btn {
-      position: absolute;
-      top: 6px;
-      right: 6px;
+
+    /* 2) 도서 등라벨(청구기호 스티커) 스타일 */
+    .spine-label {
       background: #fff;
-      border: 2px solid #111;
-      font-size: 0.72rem;
-      font-weight: 900;
-      padding: 2px 6px;
-      cursor: pointer;
+      border: 2.5px solid var(--black);
+      min-height: 122px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      text-align: center;
     }
+    .spine-band {
+      height: 16px;
+      border-bottom: 2px solid var(--black);
+    }
+    .spine-lines {
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      flex: 1;
+      font-family: "D2Coding", "Pretendard Variable", sans-serif;
+    }
+    .spine-line-1 { font-size: 0.85rem; font-weight: 900; color: #222; }
+    .spine-line-2 { font-size: 1.2rem; font-weight: 900; letter-spacing: -0.02em; }
+    .spine-line-3 { font-size: 0.95rem; font-weight: 800; }
+    .spine-foot {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #444;
+      border-top: 1px dashed #aaa;
+      padding: 2px 4px;
+    }
+
+    /* 카드 우측 상단 미니 조작 버튼 */
+    .card-actions {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      display: flex;
+      gap: 3px;
+      opacity: 0.92;
+    }
+    .mini-btn {
+      background: #fff;
+      border: 1.5px solid #111;
+      font-size: 0.7rem;
+      font-weight: 900;
+      padding: 1px 5px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .mini-btn:hover { background: var(--yellow); }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background: #fff;
+      border: 2px dashed var(--black);
+      padding: 32px;
+      text-align: center;
+      font-weight: 800;
+      color: #555;
+    }
+
     @media print {
-      .no-print, .del-btn { display: none !important; }
-      body { padding: 0; background: #fff; }
-      .print-sheet { gap: 12px; }
+      .no-print, .card-actions { display: none !important; }
+      body { padding: 0; background: #fff; max-width: none; }
+      .print-sheet { gap: 10px; }
     }
   </style>
 </head>
@@ -148,30 +286,80 @@
       <span class="badge">LABEL &amp; SIGN // LibTEACHER+</span>
       <h1>서가 안내판·청구기호 라벨 조판기</h1>
     </div>
-    <div style="display:flex; gap:8px;">
-      <button class="btn primary" onclick="window.print()">🖨️ A4 서가 안내판 인쇄</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn primary" onclick="window.print()">A4 라벨·안내판 인쇄 / PDF</button>
       <a href="index.html" class="btn">← 메인으로</a>
     </div>
   </header>
 
   <section class="panel no-print">
-    <h2 style="font-size:1rem; font-weight:900;">KDC 주류 및 별치기호 빠른 추가 (클릭 시 아래 인쇄판에 추가)</h2>
-    <div class="kdc-presets" id="presetContainer"></div>
+    <div class="panel-head">
+      <h2>출력 유형 및 배열 설정</h2>
+      <div class="mode-tabs">
+        <button type="button" class="btn sm mode-tab active" id="tabShelf" onclick="setLabelMode('shelf')">서가 안내판 (대형)</button>
+        <button type="button" class="btn sm mode-tab" id="tabSpine" onclick="setLabelMode('spine')">도서 등라벨 (청구기호)</button>
+        <select id="colSelect" onchange="updateGridCols()" title="가로 열 수">
+          <option value="cols-2">가로 2열 (서가 안내판 기본)</option>
+          <option value="cols-1">가로 1열 (와이드 서가 안내판)</option>
+          <option value="cols-4">가로 4열 (등라벨 기본)</option>
+          <option value="cols-5">가로 5열 (소형 등라벨)</option>
+        </select>
+      </div>
+    </div>
 
-    <div class="custom-row">
-      <input type="text" id="customCode" placeholder="분류/별치기호 (예: 813, R)" style="width:160px;">
-      <input type="text" id="customTitle" placeholder="서가명 (예: 한국소설)" style="width:180px;">
-      <input type="text" id="customSub" placeholder="세부 안내 (예: 가나다 순 배가)" style="width:220px;">
-      <input type="color" id="customColor" value="#ffe666" style="width:48px; height:38px; padding:2px;">
-      <button class="btn primary" onclick="addCustomSign()">+ 라벨 추가</button>
-      <button class="btn" onclick="clearSigns()">전체 비우기</button>
+    <div id="shelfControls">
+      <p style="font-size:0.82rem; font-weight:700; color:#444;">KDC 주류 및 별치기호 빠른 추가 (클릭 시 아래 인쇄판에 즉시 추가)</p>
+      <div class="kdc-presets" id="presetContainer"></div>
+
+      <div class="custom-row">
+        <input type="text" id="customCode" placeholder="분류/별치기호 (예: 813, R)" style="width:165px;">
+        <input type="text" id="customTitle" placeholder="서가명 (예: 한국소설)" style="width:180px;">
+        <input type="text" id="customSub" placeholder="세부 안내 (예: 가나다 순 배가)" style="width:220px;">
+        <input type="color" id="customColor" value="#ffe666" style="width:46px; height:36px; padding:2px;" title="라벨 색상">
+        <button type="button" class="btn primary" onclick="addCustomSign()">+ 안내판 추가</button>
+        <button type="button" class="btn cyan" onclick="toggleBatchBox()">일괄 텍스트 추가</button>
+        <button type="button" class="btn" onclick="resetDefaults()">기본값 복원</button>
+        <button type="button" class="btn" onclick="clearSigns()">전체 비우기</button>
+      </div>
+    </div>
+
+    <div id="spineControls" style="display:none;">
+      <p style="font-size:0.82rem; font-weight:700; color:#444; margin-bottom:10px;">도서 등라벨 3단 구성 입력 (별치기호 / 분류기호 / 저자·권차기호)</p>
+      <div class="custom-row">
+        <input type="text" id="spineLoc" placeholder="별치기호 (예: R, 신간, 공란가능)" style="width:180px;">
+        <input type="text" id="spineClass" placeholder="분류기호 (예: 813.7)" style="width:150px;">
+        <input type="text" id="spineAuthor" placeholder="저자·권차 (예: 한12작 c.2)" style="width:170px;">
+        <input type="text" id="spineNote" placeholder="하단 표기 (예: OO고 도서관)" style="width:155px;">
+        <input type="color" id="spineColor" value="#fde68a" style="width:46px; height:36px; padding:2px;" title="상단 띠 색상">
+        <button type="button" class="btn primary" onclick="addSpineSign()">+ 등라벨 추가</button>
+        <button type="button" class="btn cyan" onclick="toggleBatchBox()">청구기호 일괄 붙여넣기</button>
+        <button type="button" class="btn" onclick="clearSigns()">전체 비우기</button>
+      </div>
+    </div>
+
+    <div class="batch-box" id="batchBox">
+      <div style="font-size:0.82rem; font-weight:800;" id="batchHint">
+        한 줄에 하나씩 쉼표(,) 또는 슬래시(/)로 구분해 입력하세요. (예: <code>813.7, 한국소설, 가나다 순 배가</code>)
+      </div>
+      <textarea id="batchInput" placeholder="813.7, 한국소설, 가나다 순 배가&#10;400, 자연과학, 수학·물리·화학·생명"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+        <button type="button" class="btn sm" onclick="toggleBatchBox(false)">닫기</button>
+        <button type="button" class="btn sm primary" onclick="applyBatchAdd()">목록에 일괄 추가</button>
+      </div>
     </div>
   </section>
 
-  <section class="print-sheet" id="printSheet"></section>
+  <div class="sheet-meta-bar no-print">
+    <span id="countBadge">총 0개 라벨 조판됨</span>
+    <span>인쇄 설정 팁: 여백 '최소' 또는 '없음', '배경 그래픽' 체크 시 색상이 그대로 출력됩니다.</span>
+  </div>
+
+  <section class="print-sheet cols-2" id="printSheet"></section>
 
   <script src="common.js"></script>
   <script>
+    const STORAGE_KEY = 'libteacher_label_maker_v1';
+
     const kdcDefaults = [
       { code: '000', title: '총류', sub: '백과사전 · 도서관학 · 컴퓨터 · 신문', color: '#e2e8f0' },
       { code: '100', title: '철학', sub: '심리학 · 윤리학 · 자기계발 · 논리학', color: '#ffd6e0' },
@@ -187,25 +375,73 @@
       { code: '신간', title: '이달의 신착도서', sub: '새로 들어온 추천·희망도서 코너', color: '#9bf685' }
     ];
 
+    let labelMode = 'shelf'; // 'shelf' | 'spine'
     let activeSigns = [
-      kdcDefaults[3],
-      kdcDefaults[4],
-      kdcDefaults[8],
-      kdcDefaults[9]
+      { ...kdcDefaults[3] },
+      { ...kdcDefaults[4] },
+      { ...kdcDefaults[8] },
+      { ...kdcDefaults[9] }
     ];
 
     const presetContainer = document.getElementById('presetContainer');
     kdcDefaults.forEach(item => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'preset-chip';
       btn.style.background = item.color;
       btn.textContent = `[${item.code}] ${item.title}`;
       btn.onclick = () => {
-        activeSigns.push(item);
+        activeSigns.push({ ...item });
+        saveState();
         renderSheet();
       };
       presetContainer.appendChild(btn);
     });
+
+    function setLabelMode(mode) {
+      labelMode = mode;
+      document.getElementById('tabShelf').classList.toggle('active', mode === 'shelf');
+      document.getElementById('tabSpine').classList.toggle('active', mode === 'spine');
+      document.getElementById('shelfControls').style.display = mode === 'shelf' ? 'block' : 'none';
+      document.getElementById('spineControls').style.display = mode === 'spine' ? 'block' : 'none';
+
+      const colSel = document.getElementById('colSelect');
+      if (mode === 'spine' && (colSel.value === 'cols-1' || colSel.value === 'cols-2')) {
+        colSel.value = 'cols-4';
+      } else if (mode === 'shelf' && (colSel.value === 'cols-4' || colSel.value === 'cols-5')) {
+        colSel.value = 'cols-2';
+      }
+      updateGridCols();
+
+      const hint = document.getElementById('batchHint');
+      const input = document.getElementById('batchInput');
+      if (mode === 'shelf') {
+        hint.innerHTML = '한 줄에 하나씩 쉼표(,)로 구분해 입력하세요. (형식: <code>분류기호, 서가명, 세부 안내</code>)';
+        input.placeholder = '813.7, 한국소설, 가나다 순 배가\n400, 자연과학, 수학·물리·화학·생명';
+      } else {
+        hint.innerHTML = '한 줄에 하나씩 슬래시(/) 또는 쉼표(,)로 구분해 입력하세요. (형식: <code>별치기호 / 분류기호 / 저자·권차</code> 또는 <code>분류기호 / 저자·권차</code>)';
+        input.placeholder = '813.7 / 손66아\nR / 031 / 두49두 v.1\n404 / 정73물 c.2';
+      }
+
+      saveState();
+      renderSheet();
+    }
+
+    function updateGridCols() {
+      const sheet = document.getElementById('printSheet');
+      const colClass = document.getElementById('colSelect').value;
+      sheet.className = `print-sheet ${colClass}`;
+      saveState();
+    }
+
+    function toggleBatchBox(force) {
+      const box = document.getElementById('batchBox');
+      if (typeof force === 'boolean') {
+        box.classList.toggle('show', force);
+      } else {
+        box.classList.toggle('show');
+      }
+    }
 
     function addCustomSign() {
       const code = document.getElementById('customCode').value.trim();
@@ -217,33 +453,204 @@
         return;
       }
       activeSigns.push({ code, title, sub, color });
+      document.getElementById('customCode').value = '';
+      document.getElementById('customTitle').value = '';
+      document.getElementById('customSub').value = '';
+      saveState();
+      renderSheet();
+    }
+
+    function addSpineSign() {
+      const loc = document.getElementById('spineLoc').value.trim();
+      const cls = document.getElementById('spineClass').value.trim();
+      const author = document.getElementById('spineAuthor').value.trim();
+      const note = document.getElementById('spineNote').value.trim();
+      const color = document.getElementById('spineColor').value;
+
+      if (!cls && !author) {
+        alert('분류기호 또는 저자기호를 입력해 주세요.');
+        return;
+      }
+      activeSigns.push({
+        loc,
+        code: cls || '-',
+        title: author || '',
+        sub: note,
+        color
+      });
+      document.getElementById('spineClass').value = '';
+      document.getElementById('spineAuthor').value = '';
+      saveState();
+      renderSheet();
+    }
+
+    function applyBatchAdd() {
+      const lines = document.getElementById('batchInput').value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (!lines.length) return;
+
+      lines.forEach(line => {
+        const parts = line.includes('/')
+          ? line.split('/').map(s => s.trim())
+          : line.split(',').map(s => s.trim());
+
+        if (labelMode === 'shelf') {
+          const [code = '', title = '', sub = ''] = parts;
+          if (code && title) {
+            activeSigns.push({
+              code,
+              title,
+              sub,
+              color: document.getElementById('customColor').value
+            });
+          }
+        } else {
+          const color = document.getElementById('spineColor').value;
+          const note = document.getElementById('spineNote').value.trim();
+          if (parts.length >= 3) {
+            activeSigns.push({ loc: parts[0], code: parts[1], title: parts[2], sub: note, color });
+          } else if (parts.length === 2) {
+            activeSigns.push({ loc: '', code: parts[0], title: parts[1], sub: note, color });
+          } else if (parts.length === 1) {
+            activeSigns.push({ loc: '', code: parts[0], title: '', sub: note, color });
+          }
+        }
+      });
+
+      document.getElementById('batchInput').value = '';
+      saveState();
+      renderSheet();
+    }
+
+    function duplicateSign(idx) {
+      const item = activeSigns[idx];
+      if (!item) return;
+      activeSigns.splice(idx + 1, 0, { ...item });
+      saveState();
+      renderSheet();
+    }
+
+    function moveSign(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= activeSigns.length) return;
+      const temp = activeSigns[idx];
+      activeSigns[idx] = activeSigns[target];
+      activeSigns[target] = temp;
+      saveState();
       renderSheet();
     }
 
     function removeSign(idx) {
       activeSigns.splice(idx, 1);
+      saveState();
       renderSheet();
     }
 
     function clearSigns() {
       activeSigns = [];
+      saveState();
       renderSheet();
+    }
+
+    function resetDefaults() {
+      activeSigns = [
+        { ...kdcDefaults[3] },
+        { ...kdcDefaults[4] },
+        { ...kdcDefaults[8] },
+        { ...kdcDefaults[9] }
+      ];
+      saveState();
+      renderSheet();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function renderSheet() {
       const sheet = document.getElementById('printSheet');
-      sheet.innerHTML = activeSigns.map((s, idx) => `
-        <div class="shelf-sign">
-          <button class="del-btn no-print" onclick="removeSign(${idx})">✕</button>
-          <div class="sign-code" style="background:${s.color};">${s.code}</div>
-          <div class="sign-body">
-            <div class="sign-title">${s.title}</div>
-            <div class="sign-sub">${s.sub || ''}</div>
+      document.getElementById('countBadge').textContent = `총 ${activeSigns.length}개 라벨 조판됨`;
+
+      if (!activeSigns.length) {
+        sheet.innerHTML = '<div class="empty-state">조판된 라벨이 없습니다. 위 프리셋을 클릭하거나 직접 입력하여 추가하세요.</div>';
+        return;
+      }
+
+      if (labelMode === 'shelf') {
+        sheet.innerHTML = activeSigns.map((s, idx) => `
+          <div class="shelf-sign">
+            <div class="card-actions no-print">
+              <button type="button" class="mini-btn" title="앞으로 이동" onclick="moveSign(${idx}, -1)">◀</button>
+              <button type="button" class="mini-btn" title="뒤로 이동" onclick="moveSign(${idx}, 1)">▶</button>
+              <button type="button" class="mini-btn" title="복제" onclick="duplicateSign(${idx})">+1</button>
+              <button type="button" class="mini-btn" title="삭제" onclick="removeSign(${idx})">×</button>
+            </div>
+            <div class="sign-code" style="background:${escapeHtml(s.color)};">${escapeHtml(s.code)}</div>
+            <div class="sign-body">
+              <div class="sign-title">${escapeHtml(s.title)}</div>
+              <div class="sign-sub">${escapeHtml(s.sub || '')}</div>
+            </div>
           </div>
-        </div>
-      `).join('');
+        `).join('');
+      } else {
+        sheet.innerHTML = activeSigns.map((s, idx) => `
+          <div class="spine-label">
+            <div class="card-actions no-print">
+              <button type="button" class="mini-btn" title="복제" onclick="duplicateSign(${idx})">+1</button>
+              <button type="button" class="mini-btn" title="삭제" onclick="removeSign(${idx})">×</button>
+            </div>
+            <div class="spine-band" style="background:${escapeHtml(s.color)};"></div>
+            <div class="spine-lines">
+              ${s.loc ? `<div class="spine-line-1">${escapeHtml(s.loc)}</div>` : ''}
+              <div class="spine-line-2">${escapeHtml(s.code)}</div>
+              <div class="spine-line-3">${escapeHtml(s.title || '')}</div>
+            </div>
+            ${s.sub ? `<div class="spine-foot">${escapeHtml(s.sub)}</div>` : ''}
+          </div>
+        `).join('');
+      }
     }
 
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mode: labelMode,
+          cols: document.getElementById('colSelect').value,
+          signs: activeSigns
+        }));
+      } catch (err) {
+        // 스토리지 제한 무시
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.signs)) activeSigns = parsed.signs;
+        if (parsed.cols) document.getElementById('colSelect').value = parsed.cols;
+        if (parsed.mode === 'spine' || parsed.mode === 'shelf') {
+          labelMode = parsed.mode;
+          document.getElementById('tabShelf').classList.toggle('active', labelMode === 'shelf');
+          document.getElementById('tabSpine').classList.toggle('active', labelMode === 'spine');
+          document.getElementById('shelfControls').style.display = labelMode === 'shelf' ? 'block' : 'none';
+          document.getElementById('spineControls').style.display = labelMode === 'spine' ? 'block' : 'none';
+        }
+        updateGridCols();
+      } catch (err) {
+        // 무시
+      }
+    }
+
+    loadState();
     renderSheet();
   </script>
 </body>
