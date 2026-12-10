@@ -120,7 +120,7 @@
       font-weight: 900;
     }
 
-    input[type="text"], input[type="password"] {
+    input[type="text"], input[type="password"], input[type="tel"] {
       width: 100%;
       border: 2px solid var(--black);
       padding: 9px 11px;
@@ -160,7 +160,7 @@
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn.primary { background: var(--yellow); width: 100%; padding: 11px 14px; font-size: 0.92rem; }
     .btn.success { background: var(--green); }
-    .btn.admin { background: var(--purple); }
+    .btn.find-id { background: var(--orange); }
     .btn.guest { background: #f3efe6; }
     .btn.signup { background: var(--cyan); }
 
@@ -194,7 +194,21 @@
     .feedback-box.is-error { background: #fff0f3; color: #7a0019; }
     .feedback-box.is-ok { background: #e8fbe4; color: #114718; }
 
-    /* 모달 (관리자 로그인 / 회원가입) */
+    .found-id-box {
+      display: none;
+      border: 2px solid var(--black);
+      background: var(--yellow);
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .found-id-box.is-show { display: flex; }
+
+    /* 모달 (아이디 찾기 / 회원가입) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -224,7 +238,7 @@
       padding: 12px 16px;
       border-bottom: var(--border-thick);
     }
-    .modal-head.is-admin { background: var(--purple); }
+    .modal-head.is-find-id { background: var(--orange); }
     .modal-head.is-signup { background: var(--cyan); }
 
     .modal-title { font-size: 0.98rem; font-weight: 900; }
@@ -279,9 +293,9 @@
         <button type="submit" class="btn primary" id="personalLoginBtn">로그인하고 작업실 열기</button>
       </form>
 
-      <!-- 아래: 관리자 모드(아이디·암호 입력) / 공용 모드 -->
+      <!-- 아래: 아이디 찾기 / 공용 모드 -->
       <div class="secondary-actions">
-        <button type="button" class="btn admin" onclick="openAdminPassModal()">관리자 모드</button>
+        <button type="button" class="btn find-id" onclick="openFindIdModal()">아이디 찾기</button>
         <button type="button" class="btn guest" onclick="enterGuestMode()">공용 모드</button>
       </div>
 
@@ -297,24 +311,28 @@
     </footer>
   </main>
 
-  <!-- 관리자 모드(아이디 및 암호 입력) 모달 -->
-  <div class="modal-backdrop" id="adminPassModal" role="dialog" aria-modal="true" aria-labelledby="adminPassTitle">
+  <!-- 아이디 찾기 (이름 + 전화번호) 모달 -->
+  <div class="modal-backdrop" id="findIdModal" role="dialog" aria-modal="true" aria-labelledby="findIdTitle">
     <div class="modal-window">
-      <div class="modal-head is-admin">
-        <span class="modal-title" id="adminPassTitle">관리자 모드 로그인</span>
-        <button type="button" class="btn" style="padding:4px 9px; font-size:0.76rem;" onclick="closeAdminPassModal()">닫기</button>
+      <div class="modal-head is-find-id">
+        <span class="modal-title" id="findIdTitle">아이디 찾기 (이름 + 전화번호)</span>
+        <button type="button" class="btn" style="padding:4px 9px; font-size:0.76rem;" onclick="closeFindIdModal()">닫기</button>
       </div>
-      <form class="modal-body" onsubmit="handleAdminPassLogin(event)">
-        <div class="feedback-box" id="adminPassFeedback"></div>
+      <form class="modal-body" onsubmit="handleFindIdSubmit(event)">
+        <div class="feedback-box" id="findIdFeedback"></div>
         <div class="field">
-          <label for="adminUserId">관리자 아이디</label>
-          <input type="text" id="adminUserId" autocomplete="username" placeholder="관리자 아이디 입력" required>
+          <label for="findIdName">이름</label>
+          <input type="text" id="findIdName" autocomplete="name" placeholder="가입 시 입력한 이름" required>
         </div>
         <div class="field">
-          <label for="adminOnlyPassword">관리자 암호</label>
-          <input type="password" id="adminOnlyPassword" autocomplete="current-password" placeholder="관리자 암호 입력" required>
+          <label for="findIdPhone">전화번호</label>
+          <input type="tel" id="findIdPhone" autocomplete="tel" placeholder="예: 010-1234-5678 또는 041-850-8252" required>
         </div>
-        <button type="submit" class="btn admin" id="adminPassSubmitBtn">관리자 모드로 입장</button>
+        <div class="found-id-box" id="foundIdResultBox">
+          <span id="foundIdResultText"></span>
+          <button type="button" class="btn" style="padding:4px 9px; font-size:0.76rem; background:#ffffff;" onclick="applyFoundUserId()">로그인에 넣기</button>
+        </div>
+        <button type="submit" class="btn find-id" id="findIdSubmitBtn">아이디 조회</button>
       </form>
     </div>
   </div>
@@ -337,6 +355,10 @@
           <input type="text" id="signupName" placeholder="예: 홍길동 (OO중학교)" required>
         </div>
         <div class="field">
+          <label for="signupPhone">전화번호</label>
+          <input type="tel" id="signupPhone" placeholder="예: 010-1234-5678" required>
+        </div>
+        <div class="field">
           <label for="signupPassword">비밀번호 (4자 이상)</label>
           <input type="password" id="signupPassword" minlength="4" placeholder="비밀번호 입력" required>
         </div>
@@ -353,6 +375,8 @@
     const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
     const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
 
+    let lastFoundUserId = '';
+
     function setBoxMessage(id, msg, type = 'ok') {
       const el = document.getElementById(id);
       if (!msg) {
@@ -362,6 +386,19 @@
       }
       el.className = `feedback-box is-show ${type === 'error' ? 'is-error' : 'is-ok'}`;
       el.textContent = msg;
+    }
+
+    function setFoundIdBox(userId = '') {
+      lastFoundUserId = String(userId || '').trim();
+      const box = document.getElementById('foundIdResultBox');
+      const textEl = document.getElementById('foundIdResultText');
+      if (!lastFoundUserId) {
+        box.className = 'found-id-box';
+        textEl.textContent = '';
+        return;
+      }
+      textEl.textContent = `찾은 아이디: ${lastFoundUserId}`;
+      box.className = 'found-id-box is-show';
     }
 
     async function callApi(action, payload = {}) {
@@ -409,41 +446,50 @@
       }
     }
 
-    function openAdminPassModal() {
-      setBoxMessage('adminPassFeedback', '');
-      document.getElementById('adminUserId').value = '';
-      document.getElementById('adminOnlyPassword').value = '';
-      document.getElementById('adminPassModal').classList.add('is-open');
-      setTimeout(() => document.getElementById('adminUserId').focus(), 40);
+    function openFindIdModal() {
+      setBoxMessage('findIdFeedback', '');
+      setFoundIdBox('');
+      document.getElementById('findIdName').value = '';
+      document.getElementById('findIdPhone').value = '';
+      document.getElementById('findIdModal').classList.add('is-open');
+      setTimeout(() => document.getElementById('findIdName').focus(), 40);
     }
 
-    function closeAdminPassModal() {
-      document.getElementById('adminPassModal').classList.remove('is-open');
+    function closeFindIdModal() {
+      document.getElementById('findIdModal').classList.remove('is-open');
     }
 
-    async function handleAdminPassLogin(e) {
+    function applyFoundUserId() {
+      if (!lastFoundUserId) return;
+      document.getElementById('personalUserId').value = lastFoundUserId;
+      closeFindIdModal();
+      setBoxMessage('mainFeedback', `아이디 '${lastFoundUserId}'를 입력했습니다. 비밀번호를 입력해 로그인하세요.`, 'ok');
+      setTimeout(() => document.getElementById('personalPassword').focus(), 40);
+    }
+
+    async function handleFindIdSubmit(e) {
       e.preventDefault();
-      const userId = document.getElementById('adminUserId').value.trim();
-      const password = document.getElementById('adminOnlyPassword').value;
-      const btn = document.getElementById('adminPassSubmitBtn');
+      const name = document.getElementById('findIdName').value.trim();
+      const phone = document.getElementById('findIdPhone').value.trim();
+      const btn = document.getElementById('findIdSubmitBtn');
+
       btn.disabled = true;
-      setBoxMessage('adminPassFeedback', '관리자 계정과 암호를 확인하는 중입니다...', 'ok');
+      setFoundIdBox('');
+      setBoxMessage('findIdFeedback', '일치하는 계정을 찾는 중입니다...', 'ok');
 
       try {
-        const res = await callApi('login', { mode: 'admin', userId, password });
-        if (!res || !res.ok) {
-          setBoxMessage('adminPassFeedback', (res && res.error) || '관리자 아이디 또는 암호가 일치하지 않습니다.', 'error');
+        // Code.gs 에서 action === 'findUserId' 처리 구현 필요 ({ ok: true, userId: '...' })
+        const res = await callApi('findUserId', { name, phone });
+        if (!res || !res.ok || !res.userId) {
+          setBoxMessage('findIdFeedback', (res && res.error) || '일치하는 회원 정보를 찾을 수 없습니다.', 'error');
           btn.disabled = false;
           return;
         }
-        saveSessionAndGoMain({
-          mode: 'admin',
-          canSave: true,
-          token: res.token,
-          user: res.user
-        });
+        setBoxMessage('findIdFeedback', '일치하는 아이디를 찾았습니다.', 'ok');
+        setFoundIdBox(res.userId);
       } catch (err) {
-        setBoxMessage('adminPassFeedback', `연결 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+        setBoxMessage('findIdFeedback', `조회 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      } finally {
         btn.disabled = false;
       }
     }
@@ -471,6 +517,7 @@
       e.preventDefault();
       const userId = document.getElementById('signupUserId').value.trim();
       const name = document.getElementById('signupName').value.trim();
+      const phone = document.getElementById('signupPhone').value.trim();
       const password = document.getElementById('signupPassword').value;
       const confirmPw = document.getElementById('signupPasswordConfirm').value;
       const btn = document.getElementById('signupSubmitBtn');
@@ -484,7 +531,7 @@
       setBoxMessage('signupFeedback', '계정을 생성하는 중입니다...', 'ok');
 
       try {
-        const res = await callApi('signup', { userId, name, password });
+        const res = await callApi('signup', { userId, name, phone, password });
         if (!res || !res.ok) {
           setBoxMessage('signupFeedback', (res && res.error) || '회원가입에 실패했습니다.', 'error');
           btn.disabled = false;
@@ -512,7 +559,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeAdminPassModal();
+        closeFindIdModal();
         closeSignupModal();
       }
     });
