@@ -616,57 +616,45 @@
       startDt.setDate(endDt.getDate() - daysBack);
       const fmt = (d) => d.toISOString().slice(0, 10);
 
+      const url = `https://data4library.kr/api/loanItemSrch?authKey=${encodeURIComponent(D4L_AUTH_KEY)}&startDt=${fmt(startDt)}&endDt=${fmt(endDt)}&pageNo=1&pageSize=${TARGET_LIMIT}&format=json`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      if (data?.response?.error) {
+        throw new Error(String(data.response.error));
+      }
+      const docs = data?.response?.docs || [];
+      if (!Array.isArray(docs) || docs.length === 0) {
+        throw new Error('데이터 없음');
+      }
+
       const filtered = [];
-      const seenKeys = new Set();
-      let pageNo = 1;
-      const maxPages = 10;
+      for (const entry of docs) {
+        const b = entry.doc || {};
+        const title = b.bookname || '제목 정보 없음';
+        const author = b.authors || '저자 정보 없음';
+        const meta = `${b.publisher || '출판사 미상'} · ${b.class_nm || `KDC ${b.class_no || '-'}`}`;
+        if (isExcludedPaper(title, author, meta)) continue;
 
-      while (filtered.length < TARGET_LIMIT && pageNo <= maxPages) {
-        const url = `https://data4library.kr/api/loanItemSrch?authKey=${encodeURIComponent(D4L_AUTH_KEY)}&startDt=${fmt(startDt)}&endDt=${fmt(endDt)}&pageNo=${pageNo}&pageSize=50&format=json`;
-        const res = await fetch(url);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        if (data?.response?.error) {
-          throw new Error(String(data.response.error));
-        }
-        const docs = data?.response?.docs || [];
-        if (!Array.isArray(docs) || docs.length === 0) {
-          break;
-        }
-
-        for (const entry of docs) {
-          const b = entry.doc || {};
-          const title = b.bookname || '제목 정보 없음';
-          const author = b.authors || '저자 정보 없음';
-          const meta = `${b.publisher || '출판사 미상'} · ${b.class_nm || `KDC ${b.class_no || '-'}`}`;
-          const dedupKey = `${b.isbn13 || ''}::${title}`;
-
-          if (isExcludedPaper(title, author, meta)) continue;
-          if (seenKeys.has(dedupKey)) continue;
-          seenKeys.add(dedupKey);
-
-          filtered.push({
-            rank: filtered.length + 1,
-            title,
-            author,
-            meta: `${b.publisher || '출판사 미상'} · KDC ${b.class_no || '-'}`,
-            tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '도서'
-          });
-          if (filtered.length >= TARGET_LIMIT) break;
-        }
-
-        pageNo += 1;
+        filtered.push({
+          rank: filtered.length + 1,
+          title,
+          author,
+          meta: `${b.publisher || '출판사 미상'} · KDC ${b.class_no || '-'}`,
+          tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '도서'
+        });
+        if (filtered.length >= TARGET_LIMIT) break;
       }
 
-      if (filtered.length < TARGET_LIMIT) {
-        throw new Error(`유효 도서 ${filtered.length}건 (${TARGET_LIMIT}건 미달)`);
+      if (filtered.length === 0) {
+        throw new Error('필터 후 결과 없음');
       }
-      return filtered.slice(0, TARGET_LIMIT);
+      return filtered;
     }
 
-    async function fetchSecondaryDomesticBooks(period) {
+    async function fetchSecondaryGoogleBooks(period) {
       const queryByPeriod = {
         daily: '베스트셀러 도서 소설',
         weekly: '인기도서 과학 에세이',
@@ -675,57 +663,94 @@
       };
       const q = encodeURIComponent(queryByPeriod[period] || '국내 도서');
 
+      // 429 방지를 위해 한 번만 호출
+      const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=ko&printType=books&maxResults=40`;
+      const gbRes = await fetch(gbUrl);
+      if (!gbRes.ok) {
+        throw new Error(`HTTP ${gbRes.status}`);
+      }
+      const gbData = await gbRes.json();
+      const items = Array.isArray(gbData?.items) ? gbData.items : [];
+      if (items.length === 0) {
+        throw new Error('결과 없음');
+      }
+
       const filtered = [];
-      const seenKeys = new Set();
-      let startIndex = 0;
-      const maxSteps = 6;
-      let stepCount = 0;
+      for (const item of items) {
+        const info = item.volumeInfo || {};
+        const title = info.title || '제목 정보 없음';
+        const authors = Array.isArray(info.authors) && info.authors.length
+          ? info.authors.join(', ')
+          : '저자 정보 없음';
+        const pub = info.publisher || '출판사 정보 없음';
+        const year = info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : '';
+        const meta = `${pub}${year}`;
 
-      while (filtered.length < TARGET_LIMIT && stepCount < maxSteps) {
-        const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=ko&printType=books&startIndex=${startIndex}&maxResults=40`;
-        const gbRes = await fetch(gbUrl);
-        if (!gbRes.ok) {
-          throw new Error(`HTTP ${gbRes.status}`);
-        }
-        const gbData = await gbRes.json();
-        const items = Array.isArray(gbData?.items) ? gbData.items : [];
-        if (items.length === 0) {
-          break;
-        }
+        if (isExcludedPaper(title, authors, meta)) continue;
 
-        for (const item of items) {
-          const info = item.volumeInfo || {};
-          const title = info.title || '제목 정보 없음';
-          const authors = Array.isArray(info.authors) && info.authors.length
-            ? info.authors.join(', ')
-            : '저자 정보 없음';
-          const pub = info.publisher || '출판사 정보 없음';
-          const year = info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : '';
-          const meta = `${pub}${year}`;
-          const dedupKey = `${item.id || ''}::${title}`;
-
-          if (isExcludedPaper(title, authors, meta)) continue;
-          if (seenKeys.has(dedupKey)) continue;
-          seenKeys.add(dedupKey);
-
-          filtered.push({
-            rank: filtered.length + 1,
-            title,
-            author: authors,
-            meta,
-            tag: '도서'
-          });
-          if (filtered.length >= TARGET_LIMIT) break;
-        }
-
-        startIndex += 40;
-        stepCount += 1;
+        filtered.push({
+          rank: filtered.length + 1,
+          title,
+          author: authors,
+          meta,
+          tag: '도서'
+        });
+        if (filtered.length >= TARGET_LIMIT) break;
       }
 
-      if (filtered.length < TARGET_LIMIT) {
-        throw new Error(`유효 도서 ${filtered.length}건 (${TARGET_LIMIT}건 미달)`);
+      if (filtered.length === 0) {
+        throw new Error('필터 후 결과 없음');
       }
-      return filtered.slice(0, TARGET_LIMIT);
+      return filtered;
+    }
+
+    async function fetchTertiaryOpenLibrary(period) {
+      const queryByPeriod = {
+        daily: '한국 소설',
+        weekly: '한국 과학',
+        monthly: '한국 역사',
+        steady: '한국 문학'
+      };
+      const q = encodeURIComponent(queryByPeriod[period] || '한국 도서');
+      const olUrl = `https://openlibrary.org/search.json?q=${q}&lang=kor&limit=40`;
+      const olRes = await fetch(olUrl);
+      if (!olRes.ok) {
+        throw new Error(`HTTP ${olRes.status}`);
+      }
+      const olData = await olRes.json();
+      const docs = Array.isArray(olData?.docs) ? olData.docs : [];
+      if (docs.length === 0) {
+        throw new Error('결과 없음');
+      }
+
+      const filtered = [];
+      for (const d of docs) {
+        const title = d.title || '제목 정보 없음';
+        const authors = Array.isArray(d.author_name) && d.author_name.length
+          ? d.author_name.slice(0, 2).join(', ')
+          : '저자 정보 없음';
+        const pub = Array.isArray(d.publisher) && d.publisher.length
+          ? d.publisher[0]
+          : '출판사 정보 없음';
+        const year = d.first_publish_year ? ` · ${d.first_publish_year}` : '';
+        const meta = `${pub}${year}`;
+
+        if (isExcludedPaper(title, authors, meta)) continue;
+
+        filtered.push({
+          rank: filtered.length + 1,
+          title,
+          author: authors,
+          meta,
+          tag: '도서'
+        });
+        if (filtered.length >= TARGET_LIMIT) break;
+      }
+
+      if (filtered.length === 0) {
+        throw new Error('필터 후 결과 없음');
+      }
+      return filtered;
     }
 
     async function loadRanking(period) {
@@ -743,23 +768,33 @@
         </div>
       `;
 
-      let primaryError = null;
+      const errors = [];
+
       try {
         const primaryItems = await fetchPrimaryData4Library(period);
         renderItems(primaryItems, '도서관정보나루', true);
         return;
       } catch (err) {
-        primaryError = err;
+        errors.push(`도서관 정보나루: ${err?.message || '조회 실패'}`);
       }
 
       try {
-        const secondaryItems = await fetchSecondaryDomesticBooks(period);
+        const secondaryItems = await fetchSecondaryGoogleBooks(period);
         renderItems(secondaryItems, 'Google 도서', true);
-      } catch (secondaryErr) {
-        const reason1 = primaryError && primaryError.message ? primaryError.message : '조회 실패';
-        const reason2 = secondaryErr && secondaryErr.message ? secondaryErr.message : '조회 실패';
-        renderError(`도서관정보나루: ${reason1} / Google 도서: ${reason2}`);
+        return;
+      } catch (err) {
+        errors.push(`Google 도서: ${err?.message || '조회 실패'}`);
       }
+
+      try {
+        const tertiaryItems = await fetchTertiaryOpenLibrary(period);
+        renderItems(tertiaryItems, 'Open Library', true);
+        return;
+      } catch (err) {
+        errors.push(`Open Library: ${err?.message || '조회 실패'}`);
+      }
+
+      renderError(errors.join(' / '));
     }
 
     function switchPeriod(period, btnEl) {
@@ -837,4 +872,3 @@
   </script>
 </body>
 </html>
-```[cite: 15, 16]
