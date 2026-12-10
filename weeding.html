@@ -97,7 +97,7 @@
     .dropzone-main { font-size: 1.02rem; font-weight: 900; margin-bottom: 4px; }
     .dropzone-sub { font-size: 0.84rem; font-weight: 600; color: var(--ink-muted); }
 
-    /* 커스텀 엑셀 스타일 직접 입력 시트 */
+    /* 커스텀 시트 직접 입력 */
     .excel-sheet-toolbar {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
       margin-top: 20px; margin-bottom: 10px; padding: 10px 14px; background: var(--bg-subtle); border: var(--border);
@@ -124,7 +124,7 @@
     .special-chip-btn {
       display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 2px solid var(--black); white-space: nowrap;
       background: var(--bg-subtle); color: var(--black); font-size: 0.76rem; font-weight: 900; cursor: pointer;
-      box-shadow: var(--shadow-sm); user-select: none;
+      box-shadow: var(--shadow-sm); user-select: none; font-family: inherit;
     }
     .special-chip-btn.is-special { background: var(--cyan); }
 
@@ -170,10 +170,20 @@
     .tag-pill.rec { background: var(--yellow); }
     .tag-pill.special { background: var(--cyan); }
 
+    /* 사유서 인쇄용 요약 헤더 */
+    .print-statement-header {
+      display: none;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #111111;
+    }
+
     @media print {
       body { background: #ffffff; padding: 0; }
-      .topbar, .hero-header, #upload-card, #criteria-card, .filter-bar, .cap-adjust-bar { display: none !important; }
+      .topbar, .hero-header, #upload-card, #criteria-card, .filter-bar, .cap-adjust-bar, .copyleft-footer, .frog-easter-toast { display: none !important; }
       .brutal-card { box-shadow: none; border: 2px solid #111111; padding: 14px; }
+      .print-statement-header { display: block; }
+      .inline-reason-input { border: none !important; padding: 2px 0 !important; font-style: italic; }
     }
   </style>
 </head>
@@ -191,7 +201,7 @@
       <span class="brutal-badge">01 · 장서관리</span>
     </div>
     <nav class="nav-links" aria-label="페이지 이동">
-      <a href="index.html" class="nav-link-btn">⌂ 입장 페이지</a>
+      <a href="index.html" class="nav-link-btn">입장 페이지</a>
       <a href="weeding.html" class="nav-link-btn active">장서관리</a>
       <a href="citation.html" class="nav-link-btn alt">출처 관리 →</a>
     </nav>
@@ -225,6 +235,12 @@
       <button type="button" class="btn btn-green btn-shine" id="btn-add-sheet-row">
         + 시트 행 추가
       </button>
+      <button type="button" class="btn btn-sky btn-sm" id="btn-load-sample">
+        샘플 데이터 불러오기
+      </button>
+      <button type="button" class="btn btn-sm" id="btn-clean-empty-rows">
+        빈 행 정리
+      </button>
       <button type="button" class="btn btn-pink btn-shine" id="btn-clear-sheet">
         시트 전체 비우기
       </button>
@@ -235,7 +251,7 @@
 
     <div class="excel-sheet-toolbar">
       <div style="font-size:0.86rem; font-weight:900;">
-        📊 커스텀 장서 시트 — 셀을 클릭해 바로 입력하세요. <span class="tag-pill special">★ 특별도서(폐기 X)</span> 클릭 시 폐기 대상에서 제외됩니다.
+        커스텀 장서 시트 — 셀을 클릭해 바로 입력하세요. <span class="tag-pill special">특별도서 (폐기 X)</span> 클릭 시 폐기 대상에서 제외됩니다.
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn btn-sky btn-sm" id="btn-apply-sheet-analyze">시트 내용으로 재판별</button>
@@ -319,6 +335,11 @@
   </section>
 
   <section class="brutal-card" id="result-section" style="display: none;">
+    <div class="print-statement-header">
+      <h2 style="font-size:1.25rem; font-weight:900;">학교도서관 장서 제적(폐기) 사유서</h2>
+      <p id="print-summary-line" style="font-size:0.86rem; font-weight:700; margin-top:4px;"></p>
+    </div>
+
     <div class="card-header">
       <h2 class="card-title">3. 제적 추천 결과 및 사유서 출력</h2>
       <span class="brutal-badge green" id="result-meta-badge">분석 완료</span>
@@ -418,9 +439,9 @@
 </div>
 
 <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite">
-  <div>🐸 <strong>개구리 사서 모드 발견!</strong> 오래된 장서는 정리하고, 튼튼한 출처만 남기는 중.</div>
+  <div><strong>개구리 사서 모드</strong> — 오래된 장서는 정리하고, 보존 가치가 높은 자료만 남깁니다.</div>
   <span class="frog-ascii">  @..@       (o  o)
- ( >__< )     ^^  ^^   개굴!</span>
+ ( >__< )     ^^  ^^</span>
 </aside>
 
 <script src="common.js"></script>
@@ -464,10 +485,31 @@
     if (valBox) valBox.style.display = 'none';
   }
 
+  function loadSampleBooks() {
+    const samples = [
+      { id: 'EM00001', kdc: '813.7', title: '옛 단편선집', author: '김작가', publisher: '문예당', pubYear: 2008, loans: 0, status: '정상', isSpecial: false },
+      { id: 'EM00002', kdc: '510.4', title: '구판 컴퓨터 개론', author: '이정보', publisher: '한빛길', pubYear: 2011, loans: 1, status: '정상', isSpecial: false },
+      { id: 'EM00003', kdc: '911.05', title: '향토지리 특별자료', author: '박역사', publisher: '지역문화원', pubYear: 1998, loans: 0, status: '정상', isSpecial: true },
+      { id: 'EM00004', kdc: '470.2', title: '식물도감 (표지파손)', author: '최자연', publisher: '생명출판', pubYear: 2015, loans: 2, status: '파손', isSpecial: false },
+      { id: 'EM00005', kdc: '330.1', title: '경제원론 입문', author: '정경제', publisher: '학문사', pubYear: 2022, loans: 9, status: '정상', isSpecial: false }
+    ];
+    processRawRows(samples.map(s => ({
+      등록번호: s.id,
+      분류기호: s.kdc,
+      도서명: s.title,
+      저자: s.author,
+      출판사: s.publisher,
+      출판연도: s.pubYear,
+      대출횟수: s.loans,
+      상태: s.status,
+      특별도서: s.isSpecial ? 'Y' : 'N'
+    })), '샘플_장서목록.csv');
+  }
+
   function parseSpecialFlag(val) {
     if (typeof val === 'boolean') return val;
     const s = String(val || '').trim().toLowerCase();
-    return ['y', 'yes', 'true', '1', '특별', '특별도서', 'o', '예'].includes(s);
+    return ['y', 'yes', 'true', '1', '특별', '특별도서', 'o', '예', '폐기x', '폐기 x'].includes(s);
   }
 
   function processRawRows(rows, filename) {
@@ -551,7 +593,7 @@
         <td><input type="text" class="excel-cell-input" data-field="status" data-uid="${b._uid}" value="${esc(b.status)}" placeholder="정상" /></td>
         <td style="text-align:center; padding: 4px 6px;">
           <button type="button" class="special-chip-btn ${b.isSpecial ? 'is-special' : ''}" data-special-uid="${b._uid}" aria-pressed="${b.isSpecial}">
-            ${b.isSpecial ? '★ 폐기 X' : '☆ 일반'}
+            ${b.isSpecial ? '폐기 X (특별)' : '일반'}
           </button>
         </td>
         <td style="text-align:center; padding: 4px 6px;">
@@ -603,9 +645,10 @@
       copyMap[k] = (copyMap[k] || 0) + 1;
     });
 
-    const prevNotes = new Map(analyzedBooks.map(item => [item._uid, item.customNote]));
+    const prevMap = new Map(analyzedBooks.map(item => [item._uid, item]));
 
     analyzedBooks = validRows.map(b => {
+      const prev = prevMap.get(b._uid);
       const kdcStr = String(b.kdc || '').trim();
       const kdcMain = kdcStr ? kdcStr.charAt(0) : '0';
       const authorClean = String(b.author || '').trim() || '저자미상';
@@ -626,7 +669,7 @@
           recommended: false,
           checked: false,
           reasons: ['특별도서 지정 (폐기 X)'],
-          customNote: prevNotes.get(b._uid) || ''
+          customNote: prev?.customNote || ''
         };
       }
 
@@ -641,7 +684,7 @@
           recommended: false,
           checked: false,
           reasons: ['보호 제외 (KDC 000 참고도서)'],
-          customNote: prevNotes.get(b._uid) || ''
+          customNote: prev?.customNote || ''
         };
       }
 
@@ -673,9 +716,9 @@
         publisher: pubClean,
         status: statusClean,
         recommended: rec,
-        checked: rec,
+        checked: prev && !prev.isSpecial ? prev.checked : rec,
         reasons: rec ? reasons : ['보존 유지'],
-        customNote: prevNotes.get(b._uid) || ''
+        customNote: prev?.customNote || ''
       };
     });
 
@@ -694,11 +737,12 @@
     const totalBase = getTotalBaseCount();
     const specialCount = analyzedBooks.filter(b => b.isSpecial).length;
     const recCount = analyzedBooks.filter(b => b.recommended).length;
-    const selCount = analyzedBooks.filter(b => b.checked).length;
+    const selCount = analyzedBooks.filter(b => b.checked && !b.isSpecial).length;
 
     const rate = totalBase > 0 ? (selCount / totalBase) * 100 : 0;
     const isOver = rate > 7.0;
     const maxAllowed = Math.floor(totalBase * 0.07);
+    const baseYear = parseInt(document.getElementById('crit-year').value, 10) || 2026;
 
     document.getElementById('kpi-total').textContent = `${totalBase.toLocaleString()}권`;
     document.getElementById('kpi-valid-sub').textContent = `유효 ${analyzedBooks.length.toLocaleString()}건 · 특별도서 ${specialCount}권`;
@@ -724,6 +768,11 @@
         `현재 ${selCount}권 선택(${rate.toFixed(1)}%)으로 법정 상한(최대 ${maxAllowed}권)을 ${selCount - maxAllowed}권 초과했습니다.`;
     } else {
       adjustBar.classList.remove('show');
+    }
+
+    const printSummary = document.getElementById('print-summary-line');
+    if (printSummary) {
+      printSummary.textContent = `기준연도: ${baseYear}년 | 기준장서: ${totalBase}권 | 특별도서 보호: ${specialCount}권 | 제적 대상: ${selCount}권 (${rate.toFixed(1)}%)`;
     }
   }
 
@@ -756,7 +805,7 @@
       }).join('');
 
       tr.innerHTML = `
-        <td><input type="checkbox" class="row-chk" data-uid="${b._uid}" ${b.checked ? 'checked' : ''} /></td>
+        <td><input type="checkbox" class="row-chk" data-uid="${b._uid}" ${b.checked && !b.isSpecial ? 'checked' : ''} ${b.isSpecial ? 'disabled' : ''} /></td>
         <td>${esc(b.id)}</td>
         <td>${esc(b.kdc)}</td>
         <td><strong>${esc(b.title)}</strong></td>
@@ -768,7 +817,7 @@
           <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
             <div>${pills}</div>
             <button type="button" class="special-chip-btn ${b.isSpecial ? 'is-special' : ''}" data-res-special-uid="${b._uid}" aria-pressed="${b.isSpecial}">
-              ${b.isSpecial ? '★ 폐기 X' : '☆ 특별도서 지정'}
+              ${b.isSpecial ? '폐기 X (특별)' : '특별도서 지정'}
             </button>
           </div>
           <input type="text" class="inline-reason-input" data-note-uid="${b._uid}" value="${esc(b.customNote)}" placeholder="사유서 보충 메모(선택)..." />
@@ -882,6 +931,23 @@
       }
     });
 
+    document.getElementById('btn-load-sample').addEventListener('click', loadSampleBooks);
+
+    document.getElementById('btn-clean-empty-rows').addEventListener('click', () => {
+      const nonEmpty = rawBooks.filter(b =>
+        String(b.title || '').trim() !== '' ||
+        String(b.kdc || '').trim() !== '' ||
+        String(b.author || '').trim() !== ''
+      );
+      rawBooks = nonEmpty.length ? nonEmpty : [createEmptyBookRow(1)];
+      renderSheetGrid();
+      if (rawBooks.some(b => String(b.title || '').trim() !== '')) {
+        analyzeBooks();
+      } else {
+        document.getElementById('result-section').style.display = 'none';
+      }
+    });
+
     document.getElementById('btn-clear-sheet').addEventListener('click', () => {
       initBlankSheet(5);
     });
@@ -977,7 +1043,7 @@
         const chk = e.target.closest('.row-chk');
         if (chk) {
           const target = analyzedBooks.find(item => item._uid === chk.dataset.uid);
-          if (target) {
+          if (target && !target.isSpecial) {
             target.checked = chk.checked;
             refreshKpis();
           }
@@ -1035,23 +1101,25 @@
 
     document.getElementById('chk-master').addEventListener('change', (e) => {
       const val = e.target.checked;
-      document.querySelectorAll('.row-chk').forEach(chk => {
+      document.querySelectorAll('.row-chk:not(:disabled)').forEach(chk => {
         chk.checked = val;
         const item = analyzedBooks.find(b => b._uid === chk.dataset.uid);
-        if (item) item.checked = val;
+        if (item && !item.isSpecial) item.checked = val;
       });
       refreshKpis();
     });
 
     document.getElementById('btn-toggle-rec').addEventListener('click', () => {
-      const hasUnchecked = analyzedBooks.some(b => b.recommended && !b.checked);
-      analyzedBooks.forEach(b => { if (b.recommended) b.checked = hasUnchecked; });
+      const hasUnchecked = analyzedBooks.some(b => b.recommended && !b.isSpecial && !b.checked);
+      analyzedBooks.forEach(b => {
+        if (b.recommended && !b.isSpecial) b.checked = hasUnchecked;
+      });
       renderTable();
       refreshKpis();
     });
 
     document.getElementById('btn-export-csv').addEventListener('click', () => {
-      const selected = analyzedBooks.filter(b => b.checked);
+      const selected = analyzedBooks.filter(b => b.checked && !b.isSpecial);
       if (!selected.length) return showLibNotice('사유서로 출력할 도서를 1권 이상 선택하십시오.');
       const rows = buildWeedingReportRows(selected);
       const headers = Object.keys(rows[0]);
@@ -1062,7 +1130,7 @@
     });
 
     document.getElementById('btn-export-xlsx').addEventListener('click', () => {
-      const selected = analyzedBooks.filter(b => b.checked);
+      const selected = analyzedBooks.filter(b => b.checked && !b.isSpecial);
       if (!selected.length) return showLibNotice('사유서로 출력할 도서를 1권 이상 선택하십시오.');
       const totalBase = getTotalBaseCount();
       const rate = totalBase > 0 ? ((selected.length / totalBase) * 100).toFixed(1) : '0.0';
