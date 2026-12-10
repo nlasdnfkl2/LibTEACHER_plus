@@ -166,7 +166,7 @@
 
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 0.76rem; font-weight: 900; }
-    input[type="text"], select, input[type="password"] {
+    input[type="text"], select {
       border: 2px solid var(--black);
       padding: 7px 10px;
       font-family: inherit;
@@ -271,7 +271,7 @@
       border: 2px solid var(--black);
     }
 
-    /* 실시간 미리보기 모달 / 로그인 모달 */
+    /* 실시간 미리보기 모달 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -294,11 +294,6 @@
       flex-direction: column;
       overflow: hidden;
     }
-    .modal-window.is-compact {
-      max-width: 480px;
-      height: auto;
-      max-height: 88vh;
-    }
     .modal-head {
       display: flex;
       justify-content: space-between;
@@ -308,7 +303,6 @@
       background: var(--cyan);
       border-bottom: var(--border);
     }
-    .modal-window.is-compact .modal-head { background: var(--pink); }
     .modal-title { font-size: 1rem; font-weight: 900; }
     .modal-sub { font-size: 0.75rem; font-weight: 800; color: #222; }
     .modal-body {
@@ -316,10 +310,6 @@
       display: flex;
       flex-direction: column;
       overflow: auto;
-    }
-    .modal-window.is-compact .modal-body {
-      padding: 16px;
-      gap: 10px;
     }
     .live-preview-bar {
       display: flex;
@@ -353,12 +343,10 @@
       <h1>내 장서 관리</h1>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-      <span class="storage-pill" id="storageStatusBadge">비로그인 · 임시 캐시 저장</span>
-      <button type="button" class="btn primary" id="authActionBtn" onclick="openAuthModal()">로그인</button>
-      <button type="button" class="btn" id="logoutBtn" style="display:none;" onclick="logoutUser()">로그아웃</button>
-      <button type="button" class="btn accent" id="saveNowBtn" onclick="persistCollection(true)">지금 저장</button>
-      <button type="button" class="btn" id="reloadNowBtn" onclick="loadCollectionFromSource(true)">불러오기</button>
-      <a href="index.html" class="btn">← 메인으로</a>
+      <span class="storage-pill" id="storageStatusBadge">저장소 확인 중...</span>
+      <button type="button" class="btn accent" id="saveNowBtn" onclick="persistCollection(true, this)">지금 저장</button>
+      <button type="button" class="btn" id="reloadNowBtn" onclick="loadCollectionFromSource(true, this)">불러오기</button>
+      <a href="main.html" class="btn">← 작업실 홈</a>
     </div>
   </header>
 
@@ -461,12 +449,12 @@
       </div>
     </section>
 
-    <!-- 우측: 현재 장서 구성 확인 (키워드(정보나루 API) / 워드클라우드 / 노드) -->
+    <!-- 우측: 현재 장서 구성 확인 (키워드 / 워드클라우드 / 노드) -->
     <section class="card" style="margin-bottom:0;">
       <div class="card-head">
         <h2>현재 장서 구성 보기</h2>
         <div class="tab-group">
-          <button type="button" class="btn sm is-active" data-viz="keyword" onclick="switchVizMode('keyword', this)">키워드(정보나루 API)</button>
+          <button type="button" class="btn sm is-active" data-viz="keyword" onclick="switchVizMode('keyword', this)">키워드</button>
           <button type="button" class="btn sm" data-viz="wordcloud" onclick="switchVizMode('wordcloud', this)">워드클라우드</button>
           <button type="button" class="btn sm" data-viz="node" onclick="switchVizMode('node', this)">노드 방식</button>
         </div>
@@ -499,55 +487,22 @@
     </div>
   </div>
 
-  <!-- 로그인 모달 -->
-  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
-    <div class="modal-window is-compact">
-      <div class="modal-head">
-        <div>
-          <div class="modal-title" id="authModalTitle">계정 로그인 (1인 1시트 저장)</div>
-          <div class="modal-sub">로그인 시 계정 전용 시트 데이터 저장 · 비로그인 시 임시 캐시</div>
-        </div>
-        <button type="button" class="btn sm" onclick="closeAuthModal()">닫기</button>
-      </div>
-      <div class="modal-body">
-        <div id="authModalMsg" style="display:none; border:2px solid var(--black); padding:8px 10px; font-size:0.8rem; font-weight:800;"></div>
-        <form onsubmit="submitLogin(event)" style="display:flex; flex-direction:column; gap:10px;">
-          <div class="field">
-            <label for="loginIdInput">아이디</label>
-            <input type="text" id="loginIdInput" required placeholder="아이디 입력">
-          </div>
-          <div class="field">
-            <label for="loginPwInput">비밀번호</label>
-            <input type="password" id="loginPwInput" required placeholder="비밀번호 입력">
-          </div>
-          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
-            <button type="button" class="btn sm" onclick="useGuestTempCache()">비로그인 임시 캐시 사용</button>
-            <button type="submit" class="btn sm success">로그인</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
   <script src="common.js"></script>
   <script>
-    const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
-    const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
-    const GUEST_CACHE_KEY = 'libteacher_my_collection_guest_v1';
-    const SHEET_DATA_KEY = 'my_collection'; // 로그인 사용자 1인 1시트(user_data 행) 저장 키
+    const COLLECTION_DATA_KEY = 'collection_v1';
+    const COLLECTION_LOCAL_KEY = 'libteacher_my_collection_local_v1';
 
-    let authState = { mode: 'guest', token: '', user: null };
     let activeBucket = 'current';
     let activeVizMode = 'keyword';
 
-    // 1인 1시트(슬롯) 구조: 현재 장서 / 제적 예정 장서 / 제적 장서(폐기 유무 포함)
+    // 현재 장서 / 제적 예정 장서 / 제적 장서(폐기 유무 포함)
     let collectionState = {
       current: [],
       planned: [],
       disposed: []
     };
 
-    let naruKeywordsCache = { sig: '', keywords: [], sourceLabel: '' };
+    let keywordsCache = { sig: '', keywords: [], sourceLabel: '' };
 
     function escapeHtml(v) {
       return String(v ?? '')
@@ -569,123 +524,31 @@
     }
 
     /* ==========================================================================
-       1. 인증 & 1인 1시트 / 임시 캐시 저장
+1. LibTeacherStore 연동 (collection_v1)
        ========================================================================== */
-    function readSavedSession() {
-      try {
-        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function writeSavedSession(val) {
-      try {
-        if (!val || !val.token || val.mode === 'guest') {
-          localStorage.removeItem(AUTH_STORAGE_KEY);
-        } else {
-          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(val));
-        }
-      } catch (_) {}
-    }
-
-    async function postApi(action, extra = {}) {
-      const res = await fetch(WEBAPP_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action }, extra))
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    }
-
-    function isLoggedIn() {
-      return Boolean(authState.token && authState.mode !== 'guest');
-    }
-
-    function updateStorageBadge() {
+    function updateStorageBadge(extraStamp = '') {
       const badge = document.getElementById('storageStatusBadge');
-      const authBtn = document.getElementById('authActionBtn');
-      const logoutBtn = document.getElementById('logoutBtn');
+      const saveBtn = document.getElementById('saveNowBtn');
       badge.classList.remove('is-cloud', 'is-admin');
 
-      if (isLoggedIn()) {
-        const label = (authState.user && (authState.user.name || authState.user.userId)) || '계정';
-        badge.classList.add(authState.mode === 'admin' ? 'is-admin' : 'is-cloud');
-        badge.textContent = `로그인 · ${label} (1인 1시트 저장)`;
-        authBtn.textContent = '계정 전환';
-        logoutBtn.style.display = 'inline-flex';
+      if (!window.LibTeacherStore) {
+        badge.textContent = '로컬 캐시 모드';
+        return;
+      }
+
+      const canSave = window.LibTeacherStore.canSave();
+      const isAdmin = typeof window.LibTeacherStore.isAdmin === 'function' && window.LibTeacherStore.isAdmin();
+
+      if (canSave) {
+        badge.classList.add(isAdmin ? 'is-admin' : 'is-cloud');
+        badge.textContent = extraStamp
+          ? `DB 저장됨 (${extraStamp})`
+          : (isAdmin ? '관리자 · DB 저장 가능' : '개인 계정 · DB 저장 가능');
+        if (saveBtn) saveBtn.disabled = false;
       } else {
-        badge.textContent = '비로그인 · 임시 캐시 저장';
-        authBtn.textContent = '로그인';
-        logoutBtn.style.display = 'none';
+        badge.textContent = '공용 모드 (DB 저장 불가 · 임시 캐시)';
+        if (saveBtn) saveBtn.disabled = true;
       }
-    }
-
-    function openAuthModal() {
-      document.getElementById('authModal').classList.add('is-open');
-    }
-
-    function closeAuthModal() {
-      document.getElementById('authModal').classList.remove('is-open');
-      const m = document.getElementById('authModalMsg');
-      m.style.display = 'none';
-      m.textContent = '';
-    }
-
-    function useGuestTempCache() {
-      authState = { mode: 'guest', token: '', user: null };
-      writeSavedSession(null);
-      updateStorageBadge();
-      closeAuthModal();
-      loadCollectionFromSource(false);
-      showStatus('비로그인 임시 캐시 모드로 전환되었습니다.');
-    }
-
-    async function submitLogin(e) {
-      e.preventDefault();
-      const userId = document.getElementById('loginIdInput').value.trim();
-      const password = document.getElementById('loginPwInput').value;
-      const msgEl = document.getElementById('authModalMsg');
-
-      try {
-        const res = await postApi('login', { mode: 'user', userId, password });
-        if (!res || !res.ok) {
-          msgEl.style.display = 'block';
-          msgEl.style.background = '#fff0f3';
-          msgEl.style.color = '#7a0019';
-          msgEl.textContent = (res && res.error) || '로그인 실패';
-          return;
-        }
-        authState = {
-          mode: res.mode || 'user',
-          token: res.token,
-          user: res.user
-        };
-        writeSavedSession(authState);
-        document.getElementById('loginPwInput').value = '';
-        updateStorageBadge();
-        closeAuthModal();
-        await loadCollectionFromSource(false);
-        showStatus(`${res.user.name || res.user.userId} 계정의 1인 1시트 장서 데이터를 불러왔습니다.`);
-      } catch (err) {
-        msgEl.style.display = 'block';
-        msgEl.style.background = '#fff0f3';
-        msgEl.style.color = '#7a0019';
-        msgEl.textContent = err && err.message ? err.message : '로그인 오류';
-      }
-    }
-
-    async function logoutUser() {
-      if (authState.token) {
-        try { await postApi('logout', { token: authState.token }); } catch (_) {}
-      }
-      authState = { mode: 'guest', token: '', user: null };
-      writeSavedSession(null);
-      updateStorageBadge();
-      loadCollectionFromSource(false);
-      showStatus('로그아웃되어 비로그인 임시 캐시 저장 모드로 전환되었습니다.');
     }
 
     function normalizeCollectionPayload(raw) {
@@ -698,19 +561,18 @@
       return { current, planned, disposed };
     }
 
-    function saveGuestTempCache() {
+    function writeLocalFallback() {
       try {
-        localStorage.setItem(GUEST_CACHE_KEY, JSON.stringify({
-          slotType: 'single_sheet_equivalent',
+        localStorage.setItem(COLLECTION_LOCAL_KEY, JSON.stringify({
           updatedAt: new Date().toISOString(),
           collection: collectionState
         }));
       } catch (_) {}
     }
 
-    function loadGuestTempCache() {
+    function readLocalFallback() {
       try {
-        const raw = localStorage.getItem(GUEST_CACHE_KEY);
+        const raw = localStorage.getItem(COLLECTION_LOCAL_KEY);
         if (!raw) return normalizeCollectionPayload(null);
         const parsed = JSON.parse(raw);
         return normalizeCollectionPayload(parsed && parsed.collection ? parsed.collection : parsed);
@@ -719,71 +581,101 @@
       }
     }
 
-    async function persistCollection(showFeedback = false) {
-      if (!isLoggedIn()) {
-        saveGuestTempCache();
-        if (showFeedback) {
-          showStatus('비로그인 상태이므로 브라우저 임시 캐시에 저장했습니다. 로그인 시 1인 1시트에 저장됩니다.');
-        }
+    async function persistCollection(showFeedback = false, triggerBtn = null) {
+      writeLocalFallback();
+
+      if (!window.LibTeacherStore) {
+        if (showFeedback) showStatus('로컬 캐시에 장서 데이터를 저장했습니다.');
         return;
       }
 
-      try {
-        const res = await postApi('saveUserData', {
-          token: authState.token,
-          dataKey: SHEET_DATA_KEY,
-          data: {
-            sheetScope: '1_user_1_sheet',
-            current: collectionState.current,
-            planned: collectionState.planned,
-            disposed: collectionState.disposed
-          }
-        });
-        if (!res || !res.ok) {
-          showStatus((res && res.error) || '시트 저장 실패', true);
-          return;
-        }
+      const canSave = window.LibTeacherStore.canSave();
+      if (!canSave && !showFeedback) {
+        updateStorageBadge();
+        return;
+      }
+
+      const prevText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = '저장 중...';
+      }
+
+      const totalCount = collectionState.current.length + collectionState.planned.length + collectionState.disposed.length;
+      const res = await window.LibTeacherStore.save(COLLECTION_DATA_KEY, {
+        current: collectionState.current,
+        planned: collectionState.planned,
+        disposed: collectionState.disposed
+      }, {
+        label: `내 장서 관리(${totalCount}권)`
+      });
+
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevText;
+      }
+
+      if (res && res.ok) {
+        const stamp = res.updatedAt ? res.updatedAt.slice(0, 16).replace('T', ' ') : '방금';
+        updateStorageBadge(stamp);
         if (showFeedback) {
-          showStatus(`1인 1시트 저장 완료 (${res.userId} · ${res.updatedAt})`);
+          showStatus(`DB에 장서 데이터를 저장했습니다 (${stamp}).`);
         }
-      } catch (err) {
-        showStatus(`시트 저장 오류: ${err && err.message ? err.message : '통신 실패'}`, true);
+      } else if (res && res.code === 'GUEST_READ_ONLY') {
+        updateStorageBadge();
+        if (showFeedback) {
+          showStatus('공용 모드에서는 DB 저장이 불가합니다. 로그인 후 이용해 주세요.', true);
+        }
+      } else if (showFeedback) {
+        showStatus((res && res.error) || '장서 저장에 실패했습니다.', true);
       }
     }
 
-    async function loadCollectionFromSource(showFeedback = false) {
-      if (!isLoggedIn()) {
-        collectionState = loadGuestTempCache();
+    async function loadCollectionFromSource(showFeedback = false, triggerBtn = null) {
+      updateStorageBadge();
+
+      if (!window.LibTeacherStore) {
+        collectionState = readLocalFallback();
         renderAll();
-        if (showFeedback) {
-          showStatus('비로그인 임시 캐시에서 장서 데이터를 불러왔습니다.');
-        }
+        if (showFeedback) showStatus('로컬 캐시에서 장서 데이터를 불러왔습니다.');
         return;
       }
 
-      try {
-        const res = await postApi('loadUserData', {
-          token: authState.token,
-          dataKey: SHEET_DATA_KEY
-        });
-        if (res && res.ok && res.items && res.items[SHEET_DATA_KEY] && res.items[SHEET_DATA_KEY].data) {
-          collectionState = normalizeCollectionPayload(res.items[SHEET_DATA_KEY].data);
-        } else {
-          collectionState = normalizeCollectionPayload(null);
+      const prevText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = '불러오는 중...';
+      }
+
+      const loaded = await window.LibTeacherStore.load(COLLECTION_DATA_KEY, { fallbackToLocal: true });
+
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevText;
+      }
+
+      if (loaded && loaded.ok && loaded.data) {
+        collectionState = normalizeCollectionPayload(loaded.data);
+        writeLocalFallback();
+        renderAll();
+        const stamp = loaded.updatedAt ? loaded.updatedAt.slice(0, 16).replace('T', ' ') : '복원됨';
+        if (window.LibTeacherStore.canSave()) {
+          updateStorageBadge(stamp);
         }
+        if (showFeedback) {
+          showStatus(`장서 데이터를 불러왔습니다 (${stamp}).`);
+        }
+      } else {
+        collectionState = readLocalFallback();
         renderAll();
         if (showFeedback) {
-          showStatus('로그인 계정의 1인 1시트 장서 데이터를 불러왔습니다.');
-        }
-      } catch (err) {
-        if (showFeedback) {
-          showStatus(`불러오기 오류: ${err && err.message ? err.message : '통신 실패'}`, true);
+          showStatus('저장된 원격 장서 데이터가 없어 로컬 캐시 기준으로 표시했습니다.');
         }
       }
     }
 
     /* ==========================================================================
-       2. 장서 CRUD · 제적 예정 · 제적 장서(폐기 유무) 이동
+2. 장서 CRUD · 제적 예정 · 제적 장서(폐기 유무) 이동
        ========================================================================== */
     function cleanIsbn(raw) {
       return String(raw || '').replace(/[^0-9Xx]/g, '').toUpperCase();
@@ -898,7 +790,7 @@
     }
 
     /* ==========================================================================
-       3. 용량 절약형 실시간 미리보기 (이미지 저장 없음)
+3. 용량 절약형 실시간 미리보기 (이미지 저장 없음)
        ========================================================================== */
     function buildLivePreviewUrl(book) {
       if (book.isbn) {
@@ -927,7 +819,7 @@
     }
 
     /* ==========================================================================
-       4. 렌더링 및 현재 장서 구성 시각화 (키워드(정보나루 API 프록시) / 워드클라우드 / 노드)
+4. 렌더링 및 현재 장서 구성 시각화 (키워드 / 워드클라우드 / 노드)
        ========================================================================== */
     function updateStats() {
       const curLen = collectionState.current.length;
@@ -1018,7 +910,7 @@
 
     function extractCurrentTerms() {
       const freq = new Map();
-      const stopWords = new Set(['미분류', '도서', '에세이']);
+      const stopWords = new Set(['미분류', '도서', '에세이', '저자', '미상']);
 
       collectionState.current.forEach(b => {
         const rawTokens = `${b.kdc || ''} ${b.title || ''} ${b.author || ''}`
@@ -1037,51 +929,23 @@
         .slice(0, 20);
     }
 
-    async function fetchData4LibraryKeywords() {
+    function getCurrentKeywordsBundle() {
       const books = collectionState.current;
-      const sig = books.map(b => `${b.isbn}|${b.title}|${b.kdc}`).join('||');
-      if (naruKeywordsCache.sig === sig && naruKeywordsCache.keywords.length > 0) {
-        return naruKeywordsCache;
+      const sig = books.map(b => `${b.isbn}|${b.title}|${b.author}|${b.kdc}`).join('||');
+      if (keywordsCache.sig === sig && keywordsCache.keywords.length > 0) {
+        return keywordsCache;
       }
 
-      const validIsbns = Array.from(new Set(
-        books
-          .map(b => cleanIsbn(b.isbn))
-          .filter(s => /^(97[89][0-9]{10}|[0-9]{9}[0-9X])$/.test(s))
-      )).slice(0, 10);
-
-      const localFallback = extractCurrentTerms().map(([word, count]) => ({
-        word,
-        score: count
-      }));
-
-      if (validIsbns.length > 0) {
-        try {
-          const res = await postApi('getBookKeywords', { isbns: validIsbns });
-          if (res && res.ok && Array.isArray(res.keywords) && res.keywords.length > 0) {
-            const apiKeywords = res.keywords.map(k => ({
-              word: k.word,
-              score: k.weight
-            }));
-            naruKeywordsCache = {
-              sig,
-              keywords: apiKeywords,
-              sourceLabel: '도서관정보나루 API 키워드'
-            };
-            return naruKeywordsCache;
-          }
-        } catch (_) {}
-      }
-
-      naruKeywordsCache = {
+      const keywords = extractCurrentTerms().map(([word, score]) => ({ word, score }));
+      keywordsCache = {
         sig,
-        keywords: localFallback,
+        keywords,
         sourceLabel: '현재 장서 서지·분류 추출 키워드'
       };
-      return naruKeywordsCache;
+      return keywordsCache;
     }
 
-    async function renderVisualization() {
+    function renderVisualization() {
       const box = document.getElementById('vizContainer');
       const books = collectionState.current;
 
@@ -1091,8 +955,7 @@
       }
 
       if (activeVizMode === 'keyword') {
-        box.innerHTML = '<div style="font-size:0.82rem; font-weight:800; color:#444;">도서관정보나루 API에서 현재 장서 핵심 키워드를 불러오는 중...</div>';
-        const kwBundle = await fetchData4LibraryKeywords();
+        const kwBundle = getCurrentKeywordsBundle();
         box.innerHTML = `
           <div style="font-size:0.8rem; font-weight:800; color:#333;">
             현재 장서 ${books.length}권 기준 · ${escapeHtml(kwBundle.sourceLabel)}
@@ -1110,7 +973,7 @@
       }
 
       if (activeVizMode === 'wordcloud') {
-        const kwBundle = await fetchData4LibraryKeywords();
+        const kwBundle = getCurrentKeywordsBundle();
         const terms = kwBundle.keywords.length
           ? kwBundle.keywords.map(k => [k.word, Number(k.score) || 1])
           : extractCurrentTerms();
@@ -1183,22 +1046,6 @@
     }
 
     async function initPage() {
-      const saved = readSavedSession();
-      if (saved && saved.token) {
-        try {
-          const res = await postApi('verifySession', { token: saved.token });
-          if (res && res.ok && res.user) {
-            authState = {
-              mode: res.user.role === 'admin' ? 'admin' : 'user',
-              token: saved.token,
-              user: res.user
-            };
-            writeSavedSession(authState);
-          } else {
-            writeSavedSession(null);
-          }
-        } catch (_) {}
-      }
       updateStorageBadge();
       await loadCollectionFromSource(false);
     }
@@ -1206,7 +1053,6 @@
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closePreviewModal();
-        closeAuthModal();
       }
     });
 
