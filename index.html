@@ -115,9 +115,61 @@
       gap: 5px;
     }
 
+    .label-with-tip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      width: fit-content;
+    }
+
     .field label {
       font-size: 0.8rem;
       font-weight: 900;
+    }
+
+    .info-badge {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--black);
+      background: var(--yellow);
+      color: var(--black);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 900;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: help;
+      padding: 0;
+      box-shadow: 1.5px 1.5px 0 var(--black);
+    }
+
+    .info-tooltip {
+      display: none;
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 8px);
+      width: max-content;
+      max-width: 270px;
+      background: var(--black);
+      color: #ffffff;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.25);
+      padding: 7px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.4;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .info-badge:hover + .info-tooltip,
+    .info-badge:focus-visible + .info-tooltip,
+    .info-tooltip:hover {
+      display: block;
     }
 
     input[type="text"], input[type="password"], input[type="tel"] {
@@ -325,7 +377,11 @@
           <input type="text" id="findIdName" autocomplete="name" placeholder="가입 시 입력한 이름" required>
         </div>
         <div class="field">
-          <label for="findIdPhone">전화번호</label>
+          <div class="label-with-tip">
+            <label for="findIdPhone">전화번호</label>
+            <button type="button" class="info-badge" aria-label="전화번호 안내">!</button>
+            <span class="info-tooltip" role="tooltip">전화번호는 아이디 찾기에만 필요하며 암호화되어 저장됩니다.</span>
+          </div>
           <input type="tel" id="findIdPhone" autocomplete="tel" placeholder="예: 010-1234-5678 또는 041-850-8252" required>
         </div>
         <div class="found-id-box" id="foundIdResultBox">
@@ -355,7 +411,11 @@
           <input type="text" id="signupName" placeholder="예: 홍길동 (OO중학교)" required>
         </div>
         <div class="field">
-          <label for="signupPhone">전화번호</label>
+          <div class="label-with-tip">
+            <label for="signupPhone">전화번호</label>
+            <button type="button" class="info-badge" aria-label="전화번호 안내">!</button>
+            <span class="info-tooltip" role="tooltip">전화번호는 아이디 찾기에만 필요하며 암호화되어 저장됩니다.</span>
+          </div>
           <input type="tel" id="signupPhone" placeholder="예: 010-1234-5678" required>
         </div>
         <div class="field">
