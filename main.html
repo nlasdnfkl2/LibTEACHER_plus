@@ -35,6 +35,46 @@
       overflow-x: hidden;
     }
 
+    /* 간단한 생일 축하 이펙트 */
+    .birthday-confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9985;
+      display: none;
+    }
+    .birthday-confetti-canvas.is-active {
+      display: block;
+    }
+
+    .birthday-banner {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translate(-50%, -18px);
+      background: var(--yellow);
+      color: var(--black);
+      border: var(--border-thick);
+      box-shadow: var(--shadow-md);
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      z-index: 9995;
+      white-space: nowrap;
+    }
+    .birthday-banner.is-show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
     .workspace-shell {
       width: 100%;
       max-width: 1280px;
@@ -492,6 +532,10 @@
       display: flex;
     }
 
+    .lib-modal-backdrop.is-topmost {
+      z-index: 10020;
+    }
+
     .lib-modal-window {
       width: 100%;
       max-width: 460px;
@@ -505,6 +549,11 @@
 
     .lib-modal-window.is-auth {
       max-width: 680px;
+      max-height: 90vh;
+    }
+
+    .lib-modal-window.is-profile {
+      max-width: 480px;
       max-height: 90vh;
     }
 
@@ -525,6 +574,10 @@
 
     .lib-modal-window.is-auth .lib-modal-header {
       background: var(--pink);
+    }
+
+    .lib-modal-window.is-profile .lib-modal-header {
+      background: var(--orange);
     }
 
     .lib-modal-window.is-wide .lib-modal-header {
@@ -597,7 +650,8 @@
       overflow: auto;
     }
 
-    .lib-modal-window.is-auth .lib-modal-body {
+    .lib-modal-window.is-auth .lib-modal-body,
+    .lib-modal-window.is-profile .lib-modal-body {
       align-items: stretch;
     }
 
@@ -609,12 +663,15 @@
       position: relative;
     }
 
-    .auth-mode-tabs {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      border-bottom: 2px solid var(--black);
-      padding-bottom: 10px;
+    .privacy-notice-box {
+      background: #fffbe6;
+      border: 2px solid var(--black);
+      box-shadow: 3px 3px 0 var(--black);
+      padding: 11px 13px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.5;
+      color: var(--black);
     }
 
     .auth-form-grid {
@@ -636,6 +693,12 @@
     .auth-field label {
       font-size: 0.78rem;
       font-weight: 900;
+    }
+
+    .auth-field-hint {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #444444;
     }
 
     .auth-input, .auth-select {
@@ -734,11 +797,16 @@
     }
 
     @media print {
-      .ranking-panel, .copyleft-footer, .lib-modal-backdrop { display: none !important; }
+      .ranking-panel, .copyleft-footer, .lib-modal-backdrop, .birthday-banner, .birthday-confetti-canvas { display: none !important; }
     }
   </style>
 </head>
 <body>
+  <canvas class="birthday-confetti-canvas" id="birthdayConfettiCanvas" aria-hidden="true"></canvas>
+  <div class="birthday-banner" id="birthdayBanner" role="status" aria-live="polite">
+    <span id="birthdayBannerText">오늘 생일을 축하합니다!</span>
+  </div>
+
   <div class="lib-grid-bg" aria-hidden="true"></div>
   <div class="cursor-glow" aria-hidden="true"></div>
   <div class="custom-cursor" aria-hidden="true"></div>
@@ -878,6 +946,44 @@
     </aside>
   </main>
 
+  <!-- 생일·전화번호 추가 필수 팝업 (기존 관리자/회원 계정 누락 시) -->
+  <div class="lib-modal-backdrop is-topmost" id="profileCompletionModal" role="dialog" aria-modal="true" aria-labelledby="profileCompletionTitle">
+    <div class="lib-modal-window is-profile" id="profileCompletionWindow">
+      <div class="lib-modal-header">
+        <div class="lib-modal-title-group">
+          <div class="lib-modal-title" id="profileCompletionTitle">생일 및 전화번호 등록 필요</div>
+          <div class="lib-modal-sub" id="profileCompletionSub">계정: -</div>
+        </div>
+        <div class="lib-modal-actions">
+          <button type="button" class="lib-icon-btn" id="profileLogoutBtn">로그아웃</button>
+        </div>
+      </div>
+      <form class="lib-modal-body" id="profileCompletionForm" onsubmit="submitProfileCompletion(event)">
+        <div class="privacy-notice-box">
+          기존 계정에 생일·전화번호 정보가 없습니다. 입력하신 <strong>전화번호와 생일은 아이디 찾기에만 활용</strong>되며, <strong>암호화되어 저장되기 때문에 관리자도 볼 수 없습니다.</strong>
+        </div>
+
+        <div class="auth-feedback" id="profileCompletionFeedback"></div>
+
+        <div class="auth-field">
+          <label for="profileBirthdateInput">생일 (필수)</label>
+          <input type="date" id="profileBirthdateInput" class="auth-input" autocomplete="bday" required>
+          <span class="auth-field-hint">아이디 찾기 본인 확인용으로만 사용되며 암호화 저장됩니다.</span>
+        </div>
+
+        <div class="auth-field">
+          <label for="profilePhoneInput">전화번호 (필수)</label>
+          <input type="tel" id="profilePhoneInput" class="auth-input" autocomplete="tel" placeholder="예: 010-1234-5678" required>
+          <span class="auth-field-hint">아이디 찾기에만 활용되며 암호화 저장되어 관리자도 열람할 수 없습니다.</span>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button type="submit" class="lib-icon-btn success" id="profileCompletionSubmitBtn">암호화 저장하고 계속하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 계정 설정 / 관리자 계정 관리 팝업 -->
   <div class="lib-modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="lib-modal-window is-auth" id="authModalWindow">
@@ -896,7 +1002,7 @@
         <div class="auth-guest-box" id="guestModePanel" style="display:none;">
           <div>현재 <strong>공용 모드 (저장 불가)</strong>로 접속 중입니다. 개인 데이터를 저장하려면 로그인 화면에서 개인 계정 또는 관리자 암호로 로그인하세요.</div>
           <div style="margin-top:8px;">
-            <a href="index.html" class="lib-icon-btn primary">로그인 화면으로 이동</a>
+            <a href="login.html" class="lib-icon-btn primary">로그인 화면으로 이동</a>
           </div>
         </div>
 
@@ -1044,9 +1150,152 @@
         .replace(/'/g, '&#39;');
     }
 
+    /* --- 간단한 생일 축하 이펙트 --- */
+    let birthdayPlayedInSession = false;
+    let birthdayHideTimer = null;
+    let birthdayAnimId = null;
+
+    function getTodayKstMonthDay() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Seoul',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const m = parts.find(p => p.type === 'month')?.value || '';
+        const d = parts.find(p => p.type === 'day')?.value || '';
+        return (m && d) ? `${m}-${d}` : '';
+      } catch (_) {
+        const now = new Date();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${m}-${d}`;
+      }
+    }
+
+    function extractMonthDay(rawBirthdate) {
+      const s = String(rawBirthdate || '').trim();
+      if (!s) return '';
+      const isoMatch = s.match(/^\d{4}-(\d{2})-(\d{2})/);
+      if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}`;
+      const mdMatch = s.match(/^(\d{2})-(\d{2})$/);
+      if (mdMatch) return `${mdMatch[1]}-${mdMatch[2]}`;
+      return '';
+    }
+
+    function isBirthdayToday(authState) {
+      if (!authState || !authState.token || authState.mode === 'guest') return false;
+      const u = authState.user || {};
+      if (authState.isBirthdayToday === true || u.isBirthdayToday === true) return true;
+      const todayMd = getTodayKstMonthDay();
+      if (!todayMd) return false;
+      const bMd = extractMonthDay(authState.birthdate || u.birthdate || authState.birthdayMd || u.birthdayMd || '');
+      return Boolean(bMd && bMd === todayMd);
+    }
+
+    function runConfettiBurst(durationMs = 3000) {
+      const canvas = document.getElementById('birthdayConfettiCanvas');
+      if (!canvas) return;
+      if (birthdayAnimId) {
+        cancelAnimationFrame(birthdayAnimId);
+        birthdayAnimId = null;
+      }
+
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.classList.add('is-active');
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const colors = ['#ffe666', '#7ce7ff', '#9bf685', '#ffa6c9', '#ffb36b', '#d4b3ff'];
+      const count = Math.min(70, Math.max(36, Math.floor(w / 24)));
+      const particles = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: -15 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: 1.8 + Math.random() * 2.8,
+        size: 6 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.14,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      const start = performance.now();
+
+      function frame(now) {
+        const elapsed = now - start;
+        const alpha = elapsed > durationMs - 600
+          ? Math.max(0, (durationMs - elapsed) / 600)
+          : 1;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          p.x += Math.sin(elapsed * 0.004 + p.y * 0.02) * 0.4;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+          ctx.strokeRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        if (elapsed < durationMs) {
+          birthdayAnimId = requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, w, h);
+          canvas.classList.remove('is-active');
+          birthdayAnimId = null;
+        }
+      }
+
+      birthdayAnimId = requestAnimationFrame(frame);
+    }
+
+    function triggerBirthdayEffectIfNeeded(authState, force = false) {
+      if (!force && birthdayPlayedInSession) return;
+      if (!isBirthdayToday(authState)) return;
+
+      birthdayPlayedInSession = true;
+      const banner = document.getElementById('birthdayBanner');
+      const textEl = document.getElementById('birthdayBannerText');
+      const displayName = (authState.user && (authState.user.name || authState.user.userId)) || '회원';
+
+      if (textEl) {
+        textEl.textContent = `생일을 축하합니다, ${displayName}님!`;
+      }
+      if (banner) {
+        banner.classList.add('is-show');
+      }
+      runConfettiBurst(3000);
+
+      if (birthdayHideTimer) clearTimeout(birthdayHideTimer);
+      birthdayHideTimer = setTimeout(() => {
+        if (banner) banner.classList.remove('is-show');
+      }, 3400);
+    }
+
     let currentAuthState = {
       mode: 'guest',
       canSave: false,
+      needsProfileCompletion: false,
+      isBirthdayToday: false,
+      birthdayMd: '',
       token: '',
       user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
     };
@@ -1080,6 +1329,86 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     }
+
+    function setProfileFeedback(msg, type = 'ok') {
+      const el = document.getElementById('profileCompletionFeedback');
+      if (!msg) {
+        el.className = 'auth-feedback';
+        el.textContent = '';
+        return;
+      }
+      el.className = `auth-feedback is-show ${type === 'error' ? 'is-error' : 'is-ok'}`;
+      el.textContent = msg;
+    }
+
+    function openProfileCompletionModal() {
+      if (!currentAuthState.token || currentAuthState.mode === 'guest') return;
+      const u = currentAuthState.user || {};
+      document.getElementById('profileCompletionSub').textContent =
+        `${u.role === 'admin' ? '관리자' : '일반'} 계정 · ${u.name || u.userId} (${u.userId})`;
+      setProfileFeedback('');
+      document.getElementById('profileCompletionModal').classList.add('is-open');
+      setTimeout(() => document.getElementById('profileBirthdateInput').focus(), 40);
+    }
+
+    function closeProfileCompletionModal() {
+      document.getElementById('profileCompletionModal').classList.remove('is-open');
+    }
+
+    async function submitProfileCompletion(e) {
+      e.preventDefault();
+      if (!currentAuthState.token) return;
+
+      const birthdate = document.getElementById('profileBirthdateInput').value.trim();
+      const phone = document.getElementById('profilePhoneInput').value.trim();
+      const btn = document.getElementById('profileCompletionSubmitBtn');
+
+      if (!birthdate || !phone) {
+        setProfileFeedback('생일과 전화번호를 모두 입력해 주세요.', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      setProfileFeedback('생일과 전화번호를 암호화하여 저장하는 중입니다...', 'ok');
+
+      try {
+        const res = await callAuthApi('completeProfile', {
+          token: currentAuthState.token,
+          birthdate,
+          phone
+        });
+        if (!res || !res.ok) {
+          setProfileFeedback((res && res.error) || '저장에 실패했습니다.', 'error');
+          btn.disabled = false;
+          return;
+        }
+
+        const md = extractMonthDay(birthdate);
+        const todayFlag = Boolean(res.isBirthdayToday) || (md && md === getTodayKstMonthDay());
+
+        currentAuthState.needsProfileCompletion = false;
+        currentAuthState.isBirthdayToday = todayFlag;
+        currentAuthState.birthdayMd = md;
+        if (currentAuthState.user) {
+          currentAuthState.user.needsProfileCompletion = false;
+          currentAuthState.user.isBirthdayToday = todayFlag;
+          currentAuthState.user.birthdayMd = md;
+        }
+        writeSavedAuthSession(currentAuthState);
+        closeProfileCompletionModal();
+        updateSessionUi();
+        setAuthFeedback('생일과 전화번호가 암호화되어 저장되었습니다. (아이디 찾기에만 활용)', 'ok');
+        triggerBirthdayEffectIfNeeded(currentAuthState);
+      } catch (err) {
+        setProfileFeedback(`저장 오류: ${err && err.message ? err.message : '통신 실패'}`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('profileLogoutBtn').addEventListener('click', () => {
+      logoutSession();
+    });
 
     function updateSessionUi() {
       const badge = document.getElementById('sessionBadge');
@@ -1151,7 +1480,7 @@
         try { await callAuthApi('logout', { token: currentAuthState.token }); } catch (_) {}
       }
       writeSavedAuthSession(null);
-      window.location.href = 'index.html';
+      window.location.href = 'login.html';
     }
 
     document.getElementById('logoutBtn').addEventListener('click', logoutSession);
@@ -1306,6 +1635,19 @@
       }
     }
 
+    function checkAndPromptProfileCompletion() {
+      if (!currentAuthState.token || currentAuthState.mode === 'guest') return false;
+      const missing = Boolean(
+        currentAuthState.needsProfileCompletion ||
+        (currentAuthState.user && currentAuthState.user.needsProfileCompletion)
+      );
+      if (missing) {
+        openProfileCompletionModal();
+        return true;
+      }
+      return false;
+    }
+
     async function initAuthSession() {
       const saved = readSavedAuthSession();
       if (!saved) {
@@ -1316,6 +1658,9 @@
         currentAuthState = {
           mode: 'guest',
           canSave: false,
+          needsProfileCompletion: false,
+          isBirthdayToday: false,
+          birthdayMd: '',
           token: '',
           user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
         };
@@ -1326,27 +1671,68 @@
         updateSessionUi();
         return;
       }
+
+      currentAuthState = {
+        mode: saved.mode === 'admin' ? 'admin' : 'user',
+        canSave: Boolean(saved.canSave),
+        needsProfileCompletion: Boolean(saved.needsProfileCompletion || (saved.user && saved.user.needsProfileCompletion)),
+        isBirthdayToday: Boolean(saved.isBirthdayToday || (saved.user && saved.user.isBirthdayToday)),
+        birthdayMd: String(saved.birthdayMd || (saved.user && saved.user.birthdayMd) || ''),
+        token: saved.token,
+        user: saved.user || { userId: '', name: '', role: saved.mode || 'user' }
+      };
+      updateSessionUi();
+      const needsPromptInitial = checkAndPromptProfileCompletion();
+      if (!needsPromptInitial) {
+        triggerBirthdayEffectIfNeeded(currentAuthState);
+      }
+
       try {
         const res = await callAuthApi('verifySession', { token: saved.token });
         if (res && res.ok && res.user) {
+          const needsProfile = Boolean(res.needsProfileCompletion || res.user.needsProfileCompletion);
+          const todayBday = Boolean(res.isBirthdayToday || res.user.isBirthdayToday);
+          const md = String(res.birthdayMd || res.user.birthdayMd || currentAuthState.birthdayMd || '');
           currentAuthState = {
             mode: res.user.role === 'admin' ? 'admin' : 'user',
             canSave: true,
+            needsProfileCompletion: needsProfile,
+            isBirthdayToday: todayBday,
+            birthdayMd: md,
             token: saved.token,
-            user: res.user
+            user: Object.assign({}, res.user, {
+              needsProfileCompletion: needsProfile,
+              isBirthdayToday: todayBday,
+              birthdayMd: md
+            })
           };
           writeSavedAuthSession(currentAuthState);
-        } else {
+        } else if (res && res.ok === false) {
           writeSavedAuthSession(null);
+          currentAuthState = {
+            mode: 'guest',
+            canSave: false,
+            needsProfileCompletion: false,
+            isBirthdayToday: false,
+            birthdayMd: '',
+            token: '',
+            user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+          };
         }
       } catch (_) {}
       updateSessionUi();
+      const needsPromptAfter = checkAndPromptProfileCompletion();
+      if (!needsPromptAfter) {
+        triggerBirthdayEffectIfNeeded(currentAuthState);
+      }
     }
 
     window.LibTeacherAuth = {
       getSession: () => Object.assign({}, currentAuthState),
       canSave: () => Boolean(currentAuthState.canSave && currentAuthState.token && currentAuthState.mode !== 'guest'),
       openLoginModal,
+      openProfileCompletionModal,
+      celebrateBirthday: () => triggerBirthdayEffectIfNeeded(currentAuthState, true),
       saveUserData: async (dataKey, data) => {
         if (!currentAuthState.canSave || !currentAuthState.token || currentAuthState.mode === 'guest') {
           return { ok: false, code: 'GUEST_READ_ONLY', error: '공용 모드에서는 저장할 수 없습니다. 로그인해 주세요.' };
@@ -1473,6 +1859,9 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (document.getElementById('profileCompletionModal').classList.contains('is-open')) {
+          return;
+        }
         closeQrModal();
         closeBookModal();
         closeLoginModal();
