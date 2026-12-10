@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="common.css">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
       --bg: #f8f6f0;
@@ -758,6 +758,7 @@
   <script>
     const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
     const PRIMARY_SOURCE_NAME = '도서관정보나루';
+    const CACHE_KEY_PREFIX = 'libteacher_sheet_rank_v2_';
     const CACHE_TTL_MS = 30 * 60 * 1000;
     const memoryCache = new Map();
 
@@ -821,7 +822,7 @@
       }
 
       try {
-        const raw = sessionStorage.getItem(`libteacher_sheet_rank_${period}`);
+        const raw = sessionStorage.getItem(`${CACHE_KEY_PREFIX}${period}`);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (
@@ -845,7 +846,7 @@
         return mem;
       }
       try {
-        const raw = sessionStorage.getItem(`libteacher_sheet_rank_${period}`);
+        const raw = sessionStorage.getItem(`${CACHE_KEY_PREFIX}${period}`);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
@@ -859,7 +860,7 @@
       const payload = { items, sourceName, updatedAt: updatedAt || '', ts: Date.now() };
       memoryCache.set(period, payload);
       try {
-        sessionStorage.setItem(`libteacher_sheet_rank_${period}`, JSON.stringify(payload));
+        sessionStorage.setItem(`${CACHE_KEY_PREFIX}${period}`, JSON.stringify(payload));
       } catch (_) {}
     }
 
@@ -1185,7 +1186,7 @@
     const bookSourceInfo = document.getElementById('bookSourceInfo');
 
     function resolveBookSourceUrl(item, sourceName) {
-      const directUrl = item.url || item.link || item.detailUrl || '';
+      const directUrl = item.detailUrl || item.bookDtlUrl || item.url || item.link || '';
       if (directUrl && /^https?:\/\//i.test(String(directUrl).trim())) {
         return String(directUrl).trim();
       }
@@ -1200,7 +1201,7 @@
       if (String(sourceName || '').includes('교보')) {
         return `https://search.kyobobook.co.kr/web/search?vPstrKeyWord=${encodeURIComponent(queryText)}`;
       }
-      return `https://data4library.kr/search?searchType=all&searchKeyword=${encodeURIComponent(queryText)}`;
+      return `https://data4library.kr/bookV?searchType=all&searchKeyword=${encodeURIComponent(queryText)}`;
     }
 
     function openBookModal(item, sourceName) {
