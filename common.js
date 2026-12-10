@@ -900,3 +900,180 @@
     }
   };
 })();
+
+
+/* 개인 계정 DB 저장/불러오기 및 공용 모드 제어 공통 스토어 */
+(function initLibTeacherStore() {
+  if (window.LibTeacherStore) return;
+
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
+  const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
+  const LOCAL_BACKUP_PREFIX = 'libteacher_local_data_v1_';
+
+  function getSession() {
+    if (window.LibTeacherAuth && typeof window.LibTeacherAuth.getSession === 'function') {
+      const s = window.LibTeacherAuth.getSession();
+      if (s && s.mode) return s;
+    }
+    try {
+      const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+      if (!raw) {
+        return {
+          mode: 'guest',
+          canSave: false,
+          token: '',
+          user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+        };
+      }
+      const parsed = JSON.parse(raw);
+      return {
+        mode: parsed.mode || 'guest',
+        canSave: Boolean(parsed.canSave && parsed.token && parsed.mode !== 'guest'),
+        token: parsed.token || '',
+        user: parsed.user || { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+      };
+    } catch (_) {
+      return {
+        mode: 'guest',
+        canSave: false,
+        token: '',
+        user: { userId: 'guest', name: '공용 모드 (저장 불가)', role: 'guest' }
+      };
+    }
+  }
+
+  function canSave() {
+    const s = getSession();
+    return Boolean(s && s.canSave && s.token && s.mode !== 'guest');
+  }
+
+  function getBackupKey(dataKey) {
+    const s = getSession();
+    const uid = (s && s.user && s.user.userId) ? String(s.user.userId).toLowerCase() : 'guest';
+    return `${LOCAL_BACKUP_PREFIX}${uid}__${dataKey}`;
+  }
+
+  function writeLocalBackup(dataKey, data, updatedAt) {
+    try {
+      localStorage.setItem(getBackupKey(dataKey), JSON.stringify({
+        data,
+        updatedAt: updatedAt || new Date().toISOString()
+      }));
+    } catch (_) {}
+  }
+
+  function readLocalBackup(dataKey) {
+    try {
+      const raw = localStorage.getItem(getBackupKey(dataKey));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && Object.prototype.hasOwnProperty.call(parsed, 'data') ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function postApi(action, payload = {}) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action }, payload))
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function save(dataKey, data, options = {}) {
+    const cleanKey = String(dataKey || '').trim();
+    const silent = Boolean(options.silent);
+    if (!cleanKey) {
+      return { ok: false, error: '저장 키(dataKey)가 지정되지 않았습니다.' };
+    }
+
+    const session = getSession();
+    if (!session.canSave || !session.token || session.mode === 'guest') {
+      if (!silent && typeof window.showLibNotice === 'function') {
+        window.showLibNotice('공용 모드에서는 DB에 저장되지 않습니다. 개인 계정으로 로그인해 주세요.', 'warn');
+      }
+      return {
+        ok: false,
+        code: 'GUEST_READ_ONLY',
+        error: '공용 모드에서는 데이터를 저장할 수 없습니다. 개인 계정으로 로그인해 주세요.'
+      };
+    }
+
+    try {
+      const res = await postApi('saveUserData', {
+        token: session.token,
+        dataKey: cleanKey,
+        data
+      });
+      if (res && res.ok) {
+        writeLocalBackup(cleanKey, data, res.updatedAt);
+        if (!silent && typeof window.showLibNotice === 'function') {
+          const label = options.label || 'DB';
+          window.showLibNotice(`${label} 반영 완료 (${res.updatedAt || '방금'})`, 'ok');
+        }
+        return res;
+      }
+      if (!silent && typeof window.showLibNotice === 'function') {
+        window.showLibNotice((res && res.error) || 'DB 저장에 실패했습니다.', 'err');
+      }
+      return res || { ok: false, error: '저장 실패' };
+    } catch (err) {
+      const msg = err && err.message ? err.message : '통신 오류';
+      if (!silent && typeof window.showLibNotice === 'function') {
+        window.showLibNotice(`저장 오류: ${msg}`, 'err');
+      }
+      return { ok: false, error: msg };
+    }
+  }
+
+  async function load(dataKey, options = {}) {
+    const cleanKey = String(dataKey || '').trim();
+    const fallbackToLocal = options.fallbackToLocal !== false;
+    const session = getSession();
+
+    if (session.token && session.mode !== 'guest') {
+      try {
+        const res = await postApi('loadUserData', {
+          token: session.token,
+          dataKey: cleanKey
+        });
+        if (res && res.ok && res.items && res.items[cleanKey]) {
+          const entry = res.items[cleanKey];
+          writeLocalBackup(cleanKey, entry.data, entry.updatedAt);
+          return {
+            ok: true,
+            source: 'server',
+            data: entry.data,
+            updatedAt: entry.updatedAt || ''
+          };
+        }
+      } catch (_) {}
+    }
+
+    if (fallbackToLocal) {
+      const localEntry = readLocalBackup(cleanKey);
+      if (localEntry) {
+        return {
+          ok: true,
+          source: 'local',
+          data: localEntry.data,
+          updatedAt: localEntry.updatedAt || ''
+        };
+      }
+    }
+
+    return { ok: false, source: 'none', data: null, updatedAt: '' };
+  }
+
+  window.LibTeacherStore = {
+    getSession,
+    canSave,
+    save,
+    load,
+    readLocalBackup,
+    writeLocalBackup
+  };
+})();
