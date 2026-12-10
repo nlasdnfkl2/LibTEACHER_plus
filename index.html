@@ -497,21 +497,54 @@
 
   <script src="common.js"></script>
   <script>
-    // 배포된 Google Apps Script 웹 앱 URL을 입력하세요.
     const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
     const CACHE_TTL_MS = 30 * 60 * 1000;
     const memoryCache = new Map();
 
+    // 기간별 갱신 유효 기간(일 단위) — 시트 updatedAt 날짜와 비교
+    const PERIOD_MAX_AGE_DAYS = {
+      daily: 1,
+      weekly: 7,
+      monthly: 30,
+      steady: 30
+    };
+
+    function parseUpdatedDate(raw) {
+      if (!raw) return null;
+      const str = String(raw).trim();
+      if (!str) return null;
+      const normalized = str.includes('T') ? str : str.replace(' ', 'T') + '+09:00';
+      const d = new Date(normalized);
+      if (!isNaN(d.getTime())) return d;
+      const fb = new Date(str);
+      return isNaN(fb.getTime()) ? null : fb;
+    }
+
+    function isSheetDateExpired(period, updatedAt) {
+      const d = parseUpdatedDate(updatedAt);
+      if (!d) return true;
+      const maxDays = PERIOD_MAX_AGE_DAYS[period] || 1;
+      return (Date.now() - d.getTime()) >= maxDays * 24 * 60 * 60 * 1000;
+    }
+
     function getCachedRanking(period) {
       const now = Date.now();
       const mem = memoryCache.get(period);
-      if (mem && now - mem.ts < CACHE_TTL_MS) return mem;
+      if (mem && now - mem.ts < CACHE_TTL_MS && !isSheetDateExpired(period, mem.updatedAt)) {
+        return mem;
+      }
 
       try {
         const raw = sessionStorage.getItem(`libteacher_sheet_rank_${period}`);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 && now - parsed.ts < CACHE_TTL_MS) {
+        if (
+          parsed &&
+          Array.isArray(parsed.items) &&
+          parsed.items.length > 0 &&
+          now - parsed.ts < CACHE_TTL_MS &&
+          !isSheetDateExpired(period, parsed.updatedAt)
+        ) {
           memoryCache.set(period, parsed);
           return parsed;
         }
@@ -519,8 +552,8 @@
       return null;
     }
 
-    function setCachedRanking(period, items, sourceName) {
-      const payload = { items, sourceName, ts: Date.now() };
+    function setCachedRanking(period, items, sourceName, updatedAt) {
+      const payload = { items, sourceName, updatedAt: updatedAt || '', ts: Date.now() };
       memoryCache.set(period, payload);
       try {
         sessionStorage.setItem(`libteacher_sheet_rank_${period}`, JSON.stringify(payload));
@@ -657,7 +690,9 @@
       }
 
       try {
-        const res = await fetch(`${SHEET_WEBAPP_URL}?period=${encodeURIComponent(period)}`);
+        // refreshIfStale=1: 시트 기록 날짜(updatedAt)를 확인해 갱신이 필요한 기간만 갱신 요청
+        const url = `${SHEET_WEBAPP_URL}?period=${encodeURIComponent(period)}&refreshIfStale=1`;
+        const res = await fetch(url);
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -667,7 +702,7 @@
         }
 
         const sourceName = data.source || '도서관정보나루';
-        setCachedRanking(period, data.items, sourceName);
+        setCachedRanking(period, data.items, sourceName, data.updatedAt || '');
         renderItems(data.items, sourceName, true);
       } catch (err) {
         renderError(err && err.message ? err.message : '조회 실패');
