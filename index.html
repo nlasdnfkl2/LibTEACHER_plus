@@ -500,10 +500,11 @@
     const D4L_AUTH_KEY = '63d8cad074b6c060781122cc6a22037adf1ff47a430df0eb17b129def15a46f5';
     const TARGET_LIMIT = 50;
 
-    const NON_BOOK_PAPER_REGEX = /(논문|학위논문|석사논문|박사논문|학술지|연구논문|논총|저널|proceedings|dissertation|thesis|journal)/i;
+    // 논문·학술지·학위논문·연구보고서·학회자료 제외 필터
+    const NON_BOOK_PAPER_REGEX = /(논문|논문집|학위논문|학위|석사|박사|학술지|학술논문|연구논문|논총|논집|학회|학보|회보|저널|연구보고서|조사보고서|심포지엄|세미나|초록|요지|proceedings|dissertation|thesis|journal|monograph|symposium|colloquium)/i;
 
-    function isExcludedPaper(title = '', author = '', meta = '') {
-      const combined = `${title} ${author} ${meta}`;
+    function isExcludedPaper(...fields) {
+      const combined = fields.filter(Boolean).join(' ');
       return NON_BOOK_PAPER_REGEX.test(combined);
     }
 
@@ -635,14 +636,17 @@
         const b = entry.doc || {};
         const title = b.bookname || '제목 정보 없음';
         const author = b.authors || '저자 정보 없음';
-        const meta = `${b.publisher || '출판사 미상'} · ${b.class_nm || `KDC ${b.class_no || '-'}`}`;
-        if (isExcludedPaper(title, author, meta)) continue;
+        const publisher = b.publisher || '출판사 미상';
+        const classNm = b.class_nm || '';
+        const meta = `${publisher} · KDC ${b.class_no || '-'}`;
+
+        if (isExcludedPaper(title, author, publisher, classNm, b.publication_year)) continue;
 
         filtered.push({
           rank: filtered.length + 1,
           title,
           author,
-          meta: `${b.publisher || '출판사 미상'} · KDC ${b.class_no || '-'}`,
+          meta,
           tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '도서'
         });
         if (filtered.length >= TARGET_LIMIT) break;
@@ -663,7 +667,6 @@
       };
       const q = encodeURIComponent(queryByPeriod[period] || '국내 도서');
 
-      // 429 방지를 위해 한 번만 호출
       const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=ko&printType=books&maxResults=40`;
       const gbRes = await fetch(gbUrl);
       if (!gbRes.ok) {
@@ -679,6 +682,8 @@
       for (const item of items) {
         const info = item.volumeInfo || {};
         const title = info.title || '제목 정보 없음';
+        const subtitle = info.subtitle || '';
+        const categories = Array.isArray(info.categories) ? info.categories.join(' ') : '';
         const authors = Array.isArray(info.authors) && info.authors.length
           ? info.authors.join(', ')
           : '저자 정보 없음';
@@ -686,7 +691,7 @@
         const year = info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : '';
         const meta = `${pub}${year}`;
 
-        if (isExcludedPaper(title, authors, meta)) continue;
+        if (isExcludedPaper(title, subtitle, categories, authors, pub)) continue;
 
         filtered.push({
           rank: filtered.length + 1,
@@ -726,6 +731,7 @@
       const filtered = [];
       for (const d of docs) {
         const title = d.title || '제목 정보 없음';
+        const subtitle = d.subtitle || '';
         const authors = Array.isArray(d.author_name) && d.author_name.length
           ? d.author_name.slice(0, 2).join(', ')
           : '저자 정보 없음';
@@ -735,7 +741,7 @@
         const year = d.first_publish_year ? ` · ${d.first_publish_year}` : '';
         const meta = `${pub}${year}`;
 
-        if (isExcludedPaper(title, authors, meta)) continue;
+        if (isExcludedPaper(title, subtitle, authors, pub)) continue;
 
         filtered.push({
           rank: filtered.length + 1,
