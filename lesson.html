@@ -23,7 +23,7 @@
       background: var(--bg);
       color: var(--black);
       padding: 24px;
-      max-width: 1020px;
+      max-width: 1040px;
       margin: 0 auto;
     }
     .topbar {
@@ -60,20 +60,22 @@
     .btn.primary { background: var(--yellow); }
     .btn.cyan { background: var(--cyan); }
     .btn.active-edit { background: var(--pink); }
+    .btn.sm { padding: 5px 9px; font-size: 0.78rem; box-shadow: 2px 2px 0 var(--black); }
+    .btn.sm:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--black); }
 
     .form-card {
       background: #fff;
       border: var(--border);
       box-shadow: var(--shadow);
       padding: 20px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 14px;
     }
     @media (max-width: 720px) { .form-card { grid-template-columns: 1fr; } }
     label { display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 0.85rem; }
-    select, input {
+    select, input[type="text"], input[type="url"], input[type="number"] {
       border: 2px solid var(--black);
       padding: 9px 10px;
       font-family: inherit;
@@ -91,21 +93,94 @@
       padding-top: 4px;
     }
 
-    .edit-banner {
+    /* 웹 편집 전용 툴바 */
+    .editor-dock {
       display: none;
+      background: #ffffff;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .editor-dock.show { display: block; }
+    .editor-dock-header {
       background: var(--pink);
-      border: 2px solid var(--black);
-      padding: 10px 14px;
-      margin-bottom: 16px;
-      font-size: 0.85rem;
-      font-weight: 800;
+      border-bottom: 2px solid var(--black);
+      padding: 9px 14px;
+      display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
+      font-size: 0.83rem;
+      font-weight: 800;
     }
-    .edit-banner.show { display: flex; }
+    .editor-toolbar {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: #fcfbf7;
+    }
+    .tool-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding-right: 8px;
+      border-right: 2px solid #ddd;
+    }
+    .tool-group:last-child { border-right: none; padding-right: 0; }
+    .tool-select {
+      border: 2px solid var(--black);
+      padding: 4px 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #fff;
+      cursor: pointer;
+    }
+    .tool-btn {
+      border: 2px solid var(--black);
+      background: #fff;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      min-width: 28px;
+      text-align: center;
+    }
+    .tool-btn:hover { background: var(--yellow); }
+    .color-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      border: 2px solid var(--black);
+      padding: 2px 6px;
+      background: #fff;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .color-picker-wrap input[type="color"] {
+      border: none;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
 
+    /* 상황별 틀(표) / 이미지 서브 패널 */
+    .sub-drawer {
+      display: none;
+      border-top: 2px solid var(--black);
+      background: #f4f1ea;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+    }
+    .sub-drawer.show { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    /* 활동지 본문 */
     .worksheet {
       background: #ffffff;
       border: var(--border);
@@ -120,7 +195,7 @@
     }
     .worksheet.is-editing [contenteditable="true"]:focus {
       outline: 2px solid #111111;
-      background: #fff6cc;
+      background: #fffbe0;
       border-radius: 2px;
     }
 
@@ -150,9 +225,73 @@
     }
     .step-box h3 { font-size: 0.98rem; font-weight: 900; margin-bottom: 6px; }
     .write-lines {
-      height: 64px;
+      min-height: 64px;
       border-top: 1px dashed #888;
       margin-top: 8px;
+      padding-top: 8px;
+    }
+
+    /* 삽입된 상황별 표 스타일 */
+    .ws-table-wrap {
+      margin: 10px 0;
+      position: relative;
+    }
+    .ws-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      background: #fff;
+    }
+    .ws-table th, .ws-table td {
+      border: 1.5px solid #111111;
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+      min-height: 32px;
+    }
+    .ws-table th {
+      background: #f3efe6;
+      font-weight: 800;
+    }
+    .ws-table td { height: 34px; }
+    .table-mini-controls {
+      display: none;
+      gap: 4px;
+      margin-top: 4px;
+      justify-content: flex-end;
+    }
+    .worksheet.is-editing .ws-table-wrap:hover .table-mini-controls,
+    .worksheet.is-editing .ws-table-wrap:focus-within .table-mini-controls {
+      display: flex;
+    }
+
+    /* 삽입된 이미지 블록 스타일 */
+    .ws-img-block {
+      margin: 10px 0;
+      text-align: center;
+      position: relative;
+    }
+    .ws-img-block img {
+      max-width: 100%;
+      width: 60%;
+      border: 1.5px solid #111111;
+      display: inline-block;
+    }
+    .ws-img-caption {
+      font-size: 0.78rem;
+      color: #444;
+      margin-top: 4px;
+      font-weight: 700;
+    }
+    .img-mini-controls {
+      display: none;
+      gap: 4px;
+      justify-content: center;
+      margin-top: 5px;
+    }
+    .worksheet.is-editing .ws-img-block:hover .img-mini-controls,
+    .worksheet.is-editing .ws-img-block:focus-within .img-mini-controls {
+      display: flex;
     }
 
     .toast-guide {
@@ -179,7 +318,7 @@
     }
 
     @media print {
-      .no-print, .edit-banner, .toast-guide { display: none !important; }
+      .no-print, .editor-dock, .toast-guide, .table-mini-controls, .img-mini-controls { display: none !important; }
       body { padding: 0; background: #fff; max-width: none; }
       .worksheet {
         box-shadow: none;
@@ -233,29 +372,105 @@
     </label>
 
     <div class="action-bar">
-      <button type="button" class="btn" id="editToggleBtn" onclick="toggleWebEdit()">✏️ 웹에서 편집하기</button>
-      <button type="button" class="btn cyan" onclick="openInGoogleDocs()">📄 구글 문서로 열기</button>
-      <button type="button" class="btn" onclick="downloadPdf()">⬇️ PDF 다운로드</button>
-      <button type="button" class="btn primary" onclick="printWorksheet()">🖨️ 인쇄 (A4)</button>
+      <button type="button" class="btn" id="editToggleBtn" onclick="toggleWebEdit()">웹에서 편집하기</button>
+      <button type="button" class="btn cyan" onclick="openInGoogleDocs()">구글 문서로 열기</button>
+      <button type="button" class="btn" onclick="downloadPdf()">PDF 다운로드</button>
+      <button type="button" class="btn primary" onclick="printWorksheet()">인쇄 (A4)</button>
     </div>
   </section>
 
-  <div class="edit-banner no-print" id="editBanner">
-    <span>✏️ 웹 편집 모드 활성화됨 — 활동지 텍스트(제목, 안내, 단계별 설명 등)를 클릭해 직접 수정할 수 있습니다.</span>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="resetEditedWorksheet()">원래대로 되돌리기</button>
-      <button type="button" class="btn primary" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleWebEdit(false)">편집 완료</button>
+  <!-- 웹에서 편집 전용 툴바 -->
+  <section class="editor-dock no-print" id="editorDock" aria-label="활동지 웹 편집 도구">
+    <div class="editor-dock-header">
+      <span>편집 모드 활성화됨 · 활동지 영역을 클릭해 텍스트 서식, 상황별 틀(표), 이미지를 자유롭게 추가·수정하세요.</span>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn sm" onclick="resetEditedWorksheet()">초기화</button>
+        <button type="button" class="btn sm primary" onclick="toggleWebEdit(false)">편집 완료</button>
+      </div>
     </div>
-  </div>
+
+    <div class="editor-toolbar">
+      <!-- 글꼴 및 크기 -->
+      <div class="tool-group">
+        <select class="tool-select" id="fontFamilySelect" title="글꼴 변경" onchange="applyFontFamily(this.value)">
+          <option value='"Pretendard Variable", Pretendard, sans-serif'>기본 (Pretendard)</option>
+          <option value='"Malgun Gothic", "맑은 고딕", sans-serif'>고딕 (맑은 고딕)</option>
+          <option value='"Batang", "바탕", Georgia, serif'>명조 / 바탕체</option>
+          <option value='"D2Coding", "Courier New", monospace'>고정폭 (코드/서지)</option>
+        </select>
+
+        <select class="tool-select" id="fontSizeSelect" title="글자 크기" onchange="applyFontSizePx(this.value)">
+          <option value="">크기</option>
+          <option value="12px">12px (작게)</option>
+          <option value="14px">14px (본문)</option>
+          <option value="16px">16px (중간)</option>
+          <option value="19px">19px (소제목)</option>
+          <option value="23px">23px (제목)</option>
+        </select>
+      </div>
+
+      <!-- 글자 효과 -->
+      <div class="tool-group">
+        <button type="button" class="tool-btn" title="굵게" onclick="execFmt('bold')"><strong>B</strong></button>
+        <button type="button" class="tool-btn" title="기울임" onclick="execFmt('italic')"><em>I</em></button>
+        <button type="button" class="tool-btn" title="밑줄" onclick="execFmt('underline')"><u>U</u></button>
+        <button type="button" class="tool-btn" title="취소선" onclick="execFmt('strikeThrough')"><s>S</s></button>
+        <label class="color-picker-wrap" title="글자 색">
+          가
+          <input type="color" value="#111111" onchange="execFmt('foreColor', this.value)">
+        </label>
+        <label class="color-picker-wrap" title="형광펜 배경색">
+          배경
+          <input type="color" value="#ffe666" onchange="execFmt('hiliteColor', this.value)">
+        </label>
+      </div>
+
+      <!-- 정렬 및 서식 제거 -->
+      <div class="tool-group">
+        <button type="button" class="tool-btn" title="왼쪽 정렬" onclick="execFmt('justifyLeft')">좌</button>
+        <button type="button" class="tool-btn" title="가운데 정렬" onclick="execFmt('justifyCenter')">중</button>
+        <button type="button" class="tool-btn" title="오른쪽 정렬" onclick="execFmt('justifyRight')">우</button>
+        <button type="button" class="tool-btn" title="서식 지우기" onclick="execFmt('removeFormat')">서식해제</button>
+      </div>
+
+      <!-- 삽입 메뉴 -->
+      <div class="tool-group">
+        <button type="button" class="tool-btn" style="background:var(--cyan);" onclick="toggleDrawer('tableDrawer')">+ 상황별 틀(표)</button>
+        <button type="button" class="tool-btn" style="background:var(--green);" onclick="toggleDrawer('imageDrawer')">+ 이미지 삽입</button>
+      </div>
+    </div>
+
+    <!-- 상황별 틀(표) 서브 패널 -->
+    <div class="sub-drawer" id="tableDrawer">
+      <strong>상황별 틀 선택:</strong>
+      <button type="button" class="btn sm" onclick="insertPresetTable('biblio')">자료·서지 기록 표</button>
+      <button type="button" class="btn sm" onclick="insertPresetTable('compare')">자료 비교·분석 표</button>
+      <button type="button" class="btn sm" onclick="insertPresetTable('plan')">탐구 계획·역할 분담 표</button>
+      <button type="button" class="btn sm" onclick="insertPresetTable('eval')">자기평가 체크리스트 표</button>
+      <span style="margin-left:6px; font-weight:800;">| 직접 지정:</span>
+      <input type="number" id="customRows" min="1" max="15" value="3" style="width:54px; padding:4px 6px; font-size:0.8rem;" title="행 수">행 ×
+      <input type="number" id="customCols" min="1" max="8" value="3" style="width:54px; padding:4px 6px; font-size:0.8rem;" title="열 수">열
+      <button type="button" class="btn sm primary" onclick="insertCustomTable()">표 삽입</button>
+    </div>
+
+    <!-- 이미지 삽입 서브 패널 -->
+    <div class="sub-drawer" id="imageDrawer">
+      <strong>이미지 삽입:</strong>
+      <input type="file" id="imageFileInput" accept="image/*" style="font-size:0.78rem;" onchange="insertImageFromFile(event)">
+      <span style="font-weight:800;">또는 URL:</span>
+      <input type="url" id="imageUrlInput" placeholder="https://example.com/image.png" style="padding:4px 8px; font-size:0.8rem; width:220px;">
+      <button type="button" class="btn sm primary" onclick="insertImageFromUrl()">URL 삽입</button>
+    </div>
+  </section>
 
   <article class="worksheet" id="worksheetArea"></article>
 
   <div class="toast-guide no-print" id="gdocsToast">
-    <strong>📄 구글 문서로 열기 파일 생성 완료</strong>
+    <strong>구글 문서로 열기 파일 생성 완료</strong>
     <p>활동지 문서 파일(<code>.doc</code>)이 다운로드되었습니다. 구글 드라이브(drive.google.com)에 업로드한 뒤 <strong>[연결 앱 → Google 문서]</strong>로 열면 바로 공동편집·수정할 수 있습니다.</p>
     <div class="toast-actions">
-      <a href="https://docs.google.com" target="_blank" rel="noopener noreferrer" class="btn primary" style="padding:5px 10px; font-size:0.78rem;">Google 문서 열기 ↗</a>
-      <button type="button" class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="closeGdocsToast()">닫기</button>
+      <a href="https://docs.google.com" target="_blank" rel="noopener noreferrer" class="btn sm primary">Google 문서 열기 ↗</a>
+      <button type="button" class="btn sm" onclick="closeGdocsToast()">닫기</button>
     </div>
   </div>
 
@@ -293,32 +508,240 @@
     };
 
     let isWebEditing = false;
+    let lastEditableTarget = null;
+
+    // 활동지 내부에서 마지막으로 포커스/클릭한 편집 영역 기억
+    document.getElementById('worksheetArea').addEventListener('focusin', (e) => {
+      const editable = e.target.closest('[contenteditable="true"]');
+      if (editable) lastEditableTarget = editable;
+    });
 
     function applyEditableState() {
       const ws = document.getElementById('worksheetArea');
-      const banner = document.getElementById('editBanner');
+      const dock = document.getElementById('editorDock');
       const btn = document.getElementById('editToggleBtn');
 
-      const targets = ws.querySelectorAll('.ws-header > div, .ws-meta, .kdc-box, .step-box h3, .step-box p, .ws-footer-note');
+      const targets = ws.querySelectorAll('.ws-header > div, .ws-meta, .kdc-box, .step-box h3, .step-box p, .write-lines, .ws-footer-note, .ws-table th, .ws-table td, .ws-img-caption');
       targets.forEach(el => {
         el.contentEditable = isWebEditing ? 'true' : 'false';
       });
 
       ws.classList.toggle('is-editing', isWebEditing);
-      banner.classList.toggle('show', isWebEditing);
+      dock.classList.toggle('show', isWebEditing);
       btn.classList.toggle('active-edit', isWebEditing);
-      btn.textContent = isWebEditing ? '✅ 편집 중 (종료하기)' : '✏️ 웹에서 편집하기';
+      btn.textContent = isWebEditing ? '편집 중 (종료하기)' : '웹에서 편집하기';
     }
 
     function toggleWebEdit(forceState) {
       isWebEditing = typeof forceState === 'boolean' ? forceState : !isWebEditing;
+      if (!isWebEditing) {
+        document.querySelectorAll('.sub-drawer').forEach(d => d.classList.remove('show'));
+      }
       applyEditableState();
+    }
+
+    function toggleDrawer(drawerId) {
+      const target = document.getElementById(drawerId);
+      const willShow = !target.classList.contains('show');
+      document.querySelectorAll('.sub-drawer').forEach(d => d.classList.remove('show'));
+      if (willShow) target.classList.add('show');
     }
 
     function resetEditedWorksheet() {
       renderWorksheet();
     }
 
+    /* 글꼴 / 크기 / 효과 실행 */
+    function execFmt(command, value = null) {
+      if (!isWebEditing) return;
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand(command, false, value);
+    }
+
+    function applyFontFamily(fontValue) {
+      if (!isWebEditing) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) {
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand('fontName', false, fontValue);
+      } else {
+        // 선택 영역이 없으면 활동지 전체 기본 글꼴 변경
+        document.getElementById('worksheetArea').style.fontFamily = fontValue;
+      }
+    }
+
+    function applyFontSizePx(sizePx) {
+      if (!isWebEditing || !sizePx) return;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        const span = document.createElement('span');
+        span.style.fontSize = sizePx;
+        try {
+          range.surroundContents(span);
+        } catch (err) {
+          const fragment = range.extractContents();
+          span.appendChild(fragment);
+          range.insertNode(span);
+        }
+        sel.removeAllRanges();
+      } else if (lastEditableTarget) {
+        lastEditableTarget.style.fontSize = sizePx;
+      }
+      document.getElementById('fontSizeSelect').value = '';
+    }
+
+    /* 상황별 틀(표) 삽입 */
+    function getInsertionContainer() {
+      if (lastEditableTarget) {
+        const stepLines = lastEditableTarget.closest('.step-box')?.querySelector('.write-lines');
+        if (stepLines) return stepLines;
+        if (lastEditableTarget.classList.contains('write-lines')) return lastEditableTarget;
+      }
+      const firstLines = document.querySelector('#worksheetArea .write-lines');
+      return firstLines || document.getElementById('worksheetArea');
+    }
+
+    function buildTableHtml(headers, rowsData) {
+      const thHtml = headers.map(h => `<th contenteditable="true">${escapeHtml(h)}</th>`).join('');
+      const trHtml = rowsData.map(row => {
+        const tds = row.map(cell => `<td contenteditable="true">${escapeHtml(cell)}</td>`).join('');
+        return `<tr>${tds}</tr>`;
+      }).join('');
+
+      return `
+        <div class="ws-table-wrap" contenteditable="false">
+          <table class="ws-table">
+            <thead><tr>${thHtml}</tr></thead>
+            <tbody>${trHtml}</tbody>
+          </table>
+          <div class="table-mini-controls">
+            <button type="button" class="tool-btn" onclick="addTableRow(this)">+ 행 추가</button>
+            <button type="button" class="tool-btn" onclick="addTableCol(this)">+ 열 추가</button>
+            <button type="button" class="tool-btn" onclick="removeBlock(this, '.ws-table-wrap')">× 표 삭제</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function insertPresetTable(type) {
+      let headers = [];
+      let rows = [];
+
+      if (type === 'biblio') {
+        headers = ['구분', '자료명 / 도서명', '저자 · 발행처(연도)', '청구기호 / URL', '핵심 발췌 내용'];
+        rows = [
+          ['자료 1', '', '', '', ''],
+          ['자료 2', '', '', '', ''],
+          ['자료 3', '', '', '', '']
+        ];
+      } else if (type === 'compare') {
+        headers = ['비교 기준', '자료 A', '자료 B', '종합 분석 및 내 생각'];
+        rows = [
+          ['핵심 주장', '', '', ''],
+          ['근거 및 데이터', '', '', ''],
+          ['한계점 / 신뢰도', '', '', '']
+        ];
+      } else if (type === 'plan') {
+        headers = ['탐구 단계', '세부 실행 내용', '활용 도서관 자원', '담당 / 기한'];
+        rows = [
+          ['1차시', '', '', ''],
+          ['2차시', '', '', ''],
+          ['3차시', '', '', '']
+        ];
+      } else if (type === 'eval') {
+        headers = ['점검 항목', '자기 점검 기준', '달성 여부 (O/△/X)'];
+        rows = [
+          ['주제 적합성', '탐구 질문에 맞는 도서와 학술 자료를 2종 이상 활용했는가?', ''],
+          ['정보 신뢰성', '자료의 출처와 저자 권위성을 확인했는가?', ''],
+          ['인용 및 윤리', '참고문헌을 정확한 양식으로 표기했는가?', '']
+        ];
+      }
+
+      const container = getInsertionContainer();
+      container.insertAdjacentHTML('beforeend', buildTableHtml(headers, rows));
+    }
+
+    function insertCustomTable() {
+      const r = Math.min(15, Math.max(1, parseInt(document.getElementById('customRows').value, 10) || 3));
+      const c = Math.min(8, Math.max(1, parseInt(document.getElementById('customCols').value, 10) || 3));
+
+      const headers = Array.from({ length: c }, (_, i) => `항목 ${i + 1}`);
+      const rows = Array.from({ length: Math.max(1, r - 1) }, () => Array.from({ length: c }, () => ''));
+
+      const container = getInsertionContainer();
+      container.insertAdjacentHTML('beforeend', buildTableHtml(headers, rows));
+    }
+
+    function addTableRow(btn) {
+      const table = btn.closest('.ws-table-wrap').querySelector('table');
+      const colCount = table.rows[0]?.cells.length || 1;
+      const newRow = table.tBodies[0].insertRow();
+      for (let i = 0; i < colCount; i++) {
+        const td = newRow.insertCell();
+        td.contentEditable = 'true';
+      }
+    }
+
+    function addTableCol(btn) {
+      const table = btn.closest('.ws-table-wrap').querySelector('table');
+      Array.from(table.rows).forEach((row, idx) => {
+        const cell = idx === 0 ? document.createElement('th') : document.createElement('td');
+        cell.contentEditable = 'true';
+        if (idx === 0) cell.textContent = `항목 ${row.cells.length + 1}`;
+        row.appendChild(cell);
+      });
+    }
+
+    /* 이미지 삽입 */
+    function insertImageBlock(srcUrl) {
+      if (!srcUrl) return;
+      const html = `
+        <div class="ws-img-block" contenteditable="false">
+          <img src="${escapeHtml(srcUrl)}" alt="활동지 삽입 이미지">
+          <div class="ws-img-caption" contenteditable="true">[그림 설명을 입력하세요]</div>
+          <div class="img-mini-controls">
+            <button type="button" class="tool-btn" onclick="resizeInsertedImg(this, '35%')">작게 (35%)</button>
+            <button type="button" class="tool-btn" onclick="resizeInsertedImg(this, '60%')">보통 (60%)</button>
+            <button type="button" class="tool-btn" onclick="resizeInsertedImg(this, '90%')">크게 (90%)</button>
+            <button type="button" class="tool-btn" onclick="removeBlock(this, '.ws-img-block')">× 이미지 삭제</button>
+          </div>
+        </div>
+      `;
+      const container = getInsertionContainer();
+      container.insertAdjacentHTML('beforeend', html);
+    }
+
+    function insertImageFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        insertImageBlock(e.target.result);
+        event.target.value = '';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function insertImageFromUrl() {
+      const input = document.getElementById('imageUrlInput');
+      const url = input.value.trim();
+      if (!url) return;
+      insertImageBlock(url);
+      input.value = '';
+    }
+
+    function resizeInsertedImg(btn, widthPct) {
+      const img = btn.closest('.ws-img-block').querySelector('img');
+      if (img) img.style.width = widthPct;
+    }
+
+    function removeBlock(btn, selector) {
+      const block = btn.closest(selector);
+      if (block) block.remove();
+    }
+
+    /* 기본 활동지 렌더링 */
     function renderWorksheet() {
       const subj = document.getElementById('subjectSelect').value;
       const model = document.getElementById('modelSelect').value;
@@ -341,7 +764,7 @@
           <div class="ws-meta">학년 반 번호: ______학년 ____반 ____번 &nbsp;|&nbsp; 이름: ______________</div>
         </div>
         <div class="kdc-box">
-          <strong>📚 KDC 안내:</strong> ${escapeHtml(kdcGuide[subj])}
+          <strong>KDC 안내:</strong> ${escapeHtml(kdcGuide[subj])}
         </div>
         ${stepsHtml}
         <div class="ws-footer-note" style="font-size:0.78rem; color:#444; margin-top:12px; text-align:right;">
@@ -349,6 +772,7 @@
         </div>
       `;
 
+      lastEditableTarget = null;
       applyEditableState();
     }
 
@@ -364,6 +788,7 @@
       const clone = document.getElementById('worksheetArea').cloneNode(true);
       clone.classList.remove('is-editing');
       clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+      clone.querySelectorAll('.table-mini-controls, .img-mini-controls').forEach(el => el.remove());
       return clone.innerHTML;
     }
 
@@ -379,13 +804,13 @@
     }
 
     function downloadPdf() {
-      // 브라우저 인쇄 대화상자에서 'PDF로 저장'을 선택해 고화질 벡터 PDF로 저장합니다.
       window.print();
     }
 
     function openInGoogleDocs() {
       const topic = (document.getElementById('topicInput').value || '활동지').trim();
       const bodyHtml = getSanitizedWorksheetHtml();
+      const currentFont = document.getElementById('worksheetArea').style.fontFamily || '"Pretendard", "Malgun Gothic", sans-serif';
 
       const wordCompatibleHtml = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office"
@@ -395,13 +820,18 @@
           <meta charset="utf-8">
           <title>${escapeHtml(topic)}</title>
           <style>
-            body { font-family: "Pretendard", "Malgun Gothic", sans-serif; color: #111111; line-height: 1.5; }
+            body { font-family: ${currentFont}; color: #111111; line-height: 1.5; }
             .ws-header { border-bottom: 2px solid #111111; padding-bottom: 10px; margin-bottom: 14px; }
             .ws-title { font-size: 18pt; font-weight: bold; }
             .kdc-box { background: #f3efe6; border: 1px solid #111111; padding: 10px 12px; margin-bottom: 14px; font-size: 10pt; }
             .step-box { border: 1px solid #111111; padding: 10px 12px; margin-bottom: 10px; }
             .step-box h3 { font-size: 11pt; margin-bottom: 4px; }
-            .write-lines { height: 48px; border-top: 1px dashed #888888; margin-top: 8px; }
+            .write-lines { min-height: 48px; border-top: 1px dashed #888888; margin-top: 8px; padding-top: 6px; }
+            .ws-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 9.5pt; }
+            .ws-table th, .ws-table td { border: 1px solid #111111; padding: 6px 8px; }
+            .ws-table th { background: #f3efe6; font-weight: bold; }
+            .ws-img-block { text-align: center; margin: 10px 0; }
+            .ws-img-caption { font-size: 9pt; color: #444444; }
           </style>
         </head>
         <body>${bodyHtml}</body>
