@@ -194,7 +194,7 @@
     .feedback-box.is-error { background: #fff0f3; color: #7a0019; }
     .feedback-box.is-ok { background: #e8fbe4; color: #114718; }
 
-    /* 모달 (관리자 암호 로그인 / 회원가입) */
+    /* 모달 (관리자 로그인 / 회원가입) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -279,7 +279,7 @@
         <button type="submit" class="btn primary" id="personalLoginBtn">로그인하고 작업실 열기</button>
       </form>
 
-      <!-- 아래: 관리자 모드(암호만 입력) / 공용 모드 -->
+      <!-- 아래: 관리자 모드(아이디·암호 입력) / 공용 모드 -->
       <div class="secondary-actions">
         <button type="button" class="btn admin" onclick="openAdminPassModal()">관리자 모드</button>
         <button type="button" class="btn guest" onclick="enterGuestMode()">공용 모드</button>
@@ -297,18 +297,22 @@
     </footer>
   </main>
 
-  <!-- 관리자 모드(암호만 입력) 모달 -->
+  <!-- 관리자 모드(아이디 및 암호 입력) 모달 -->
   <div class="modal-backdrop" id="adminPassModal" role="dialog" aria-modal="true" aria-labelledby="adminPassTitle">
     <div class="modal-window">
       <div class="modal-head is-admin">
-        <span class="modal-title" id="adminPassTitle">관리자 모드 (암호 입력)</span>
+        <span class="modal-title" id="adminPassTitle">관리자 모드 로그인</span>
         <button type="button" class="btn" style="padding:4px 9px; font-size:0.76rem;" onclick="closeAdminPassModal()">닫기</button>
       </div>
       <form class="modal-body" onsubmit="handleAdminPassLogin(event)">
         <div class="feedback-box" id="adminPassFeedback"></div>
         <div class="field">
+          <label for="adminUserId">관리자 아이디</label>
+          <input type="text" id="adminUserId" autocomplete="username" placeholder="관리자 아이디 입력" required>
+        </div>
+        <div class="field">
           <label for="adminOnlyPassword">관리자 암호</label>
-          <input type="password" id="adminOnlyPassword" autocomplete="current-password" placeholder="관리자 암호만 입력하세요" required>
+          <input type="password" id="adminOnlyPassword" autocomplete="current-password" placeholder="관리자 암호 입력" required>
         </div>
         <button type="submit" class="btn admin" id="adminPassSubmitBtn">관리자 모드로 입장</button>
       </form>
@@ -407,9 +411,10 @@
 
     function openAdminPassModal() {
       setBoxMessage('adminPassFeedback', '');
+      document.getElementById('adminUserId').value = '';
       document.getElementById('adminOnlyPassword').value = '';
       document.getElementById('adminPassModal').classList.add('is-open');
-      setTimeout(() => document.getElementById('adminOnlyPassword').focus(), 40);
+      setTimeout(() => document.getElementById('adminUserId').focus(), 40);
     }
 
     function closeAdminPassModal() {
@@ -418,15 +423,16 @@
 
     async function handleAdminPassLogin(e) {
       e.preventDefault();
+      const userId = document.getElementById('adminUserId').value.trim();
       const password = document.getElementById('adminOnlyPassword').value;
       const btn = document.getElementById('adminPassSubmitBtn');
       btn.disabled = true;
-      setBoxMessage('adminPassFeedback', '관리자 암호를 확인하는 중입니다...', 'ok');
+      setBoxMessage('adminPassFeedback', '관리자 계정과 암호를 확인하는 중입니다...', 'ok');
 
       try {
-        const res = await callApi('login', { mode: 'admin', password });
+        const res = await callApi('login', { mode: 'admin', userId, password });
         if (!res || !res.ok) {
-          setBoxMessage('adminPassFeedback', (res && res.error) || '관리자 암호가 일치하지 않습니다.', 'error');
+          setBoxMessage('adminPassFeedback', (res && res.error) || '관리자 아이디 또는 암호가 일치하지 않습니다.', 'error');
           btn.disabled = false;
           return;
         }
