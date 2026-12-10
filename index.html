@@ -497,17 +497,10 @@
 
   <script src="common.js"></script>
   <script>
-    const D4L_AUTH_KEY = '63d8cad074b6c060781122cc6a22037adf1ff47a430df0eb17b129def15a46f5';
-    const TARGET_LIMIT = 50;
+    // 배포된 Google Apps Script 웹 앱 URL을 입력하세요.
+    const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
     const CACHE_TTL_MS = 30 * 60 * 1000;
     const memoryCache = new Map();
-
-    const NON_BOOK_PAPER_REGEX = /(논문|논문집|학위논문|학위|석사|박사|학술지|학술논문|연구논문|논총|논집|학회|학보|회보|저널|연구보고서|조사보고서|심포지엄|세미나|초록|요지|연구|탐구|고찰|비평|사적\s*전개|전개|분석|총서|전집|proceedings|dissertation|thesis|journal|monograph|symposium|colloquium)/i;
-
-    function isExcludedPaper(...fields) {
-      const combined = fields.filter(Boolean).join(' ');
-      return NON_BOOK_PAPER_REGEX.test(combined);
-    }
 
     function getCachedRanking(period) {
       const now = Date.now();
@@ -515,7 +508,7 @@
       if (mem && now - mem.ts < CACHE_TTL_MS) return mem;
 
       try {
-        const raw = sessionStorage.getItem(`libteacher_rank_${period}`);
+        const raw = sessionStorage.getItem(`libteacher_sheet_rank_${period}`);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 && now - parsed.ts < CACHE_TTL_MS) {
@@ -530,7 +523,7 @@
       const payload = { items, sourceName, ts: Date.now() };
       memoryCache.set(period, payload);
       try {
-        sessionStorage.setItem(`libteacher_rank_${period}`, JSON.stringify(payload));
+        sessionStorage.setItem(`libteacher_sheet_rank_${period}`, JSON.stringify(payload));
       } catch (_) {}
     }
 
@@ -637,105 +630,6 @@
       });
     }
 
-    async function fetchPrimaryData4Library(period) {
-      const endDt = new Date();
-      const startDt = new Date();
-      const daysBack = period === 'daily' ? 3 : period === 'weekly' ? 7 : period === 'monthly' ? 30 : 180;
-      startDt.setDate(endDt.getDate() - daysBack);
-      const fmt = (d) => d.toISOString().slice(0, 10);
-
-      const url = `https://data4library.kr/api/loanItemSrch?authKey=${encodeURIComponent(D4L_AUTH_KEY)}&startDt=${fmt(startDt)}&endDt=${fmt(endDt)}&pageNo=1&pageSize=${TARGET_LIMIT}&format=json`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      if (data?.response?.error) {
-        throw new Error(String(data.response.error));
-      }
-      const docs = data?.response?.docs || [];
-      if (!Array.isArray(docs) || docs.length === 0) {
-        throw new Error('데이터 없음');
-      }
-
-      const filtered = [];
-      for (const entry of docs) {
-        const b = entry.doc || {};
-        const title = b.bookname || '제목 정보 없음';
-        const author = b.authors || '저자 정보 없음';
-        const publisher = b.publisher || '출판사 미상';
-        const classNm = b.class_nm || '';
-        const meta = `${publisher} · KDC ${b.class_no || '-'}`;
-
-        if (isExcludedPaper(title, author, publisher, classNm, b.publication_year)) continue;
-
-        filtered.push({
-          rank: filtered.length + 1,
-          title,
-          author,
-          meta,
-          tag: b.loan_count ? `대출 ${Number(b.loan_count).toLocaleString()}` : '도서'
-        });
-        if (filtered.length >= TARGET_LIMIT) break;
-      }
-
-      if (filtered.length === 0) {
-        throw new Error('필터 후 결과 없음');
-      }
-      return filtered;
-    }
-
-    async function fetchSecondaryGoogleBooks(period) {
-      const queryByPeriod = {
-        daily: '베스트셀러 소설 에세이',
-        weekly: '인기도서 교양 자기계발',
-        monthly: '추천도서 인문 교양',
-        steady: '스테디셀러 소설 에세이'
-      };
-      const q = encodeURIComponent(queryByPeriod[period] || '베스트셀러 도서');
-
-      const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=ko&printType=books&maxResults=40`;
-      const gbRes = await fetch(gbUrl);
-      if (!gbRes.ok) {
-        throw new Error(`HTTP ${gbRes.status}`);
-      }
-      const gbData = await gbRes.json();
-      const items = Array.isArray(gbData?.items) ? gbData.items : [];
-      if (items.length === 0) {
-        throw new Error('결과 없음');
-      }
-
-      const filtered = [];
-      for (const item of items) {
-        const info = item.volumeInfo || {};
-        const title = info.title || '제목 정보 없음';
-        const subtitle = info.subtitle || '';
-        const categories = Array.isArray(info.categories) ? info.categories.join(' ') : '';
-        const authors = Array.isArray(info.authors) && info.authors.length
-          ? info.authors.join(', ')
-          : '저자 정보 없음';
-        const pub = info.publisher || '출판사 정보 없음';
-        const year = info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : '';
-        const meta = `${pub}${year}`;
-
-        if (isExcludedPaper(title, subtitle, categories, authors, pub)) continue;
-
-        filtered.push({
-          rank: filtered.length + 1,
-          title,
-          author: authors,
-          meta,
-          tag: '도서'
-        });
-        if (filtered.length >= TARGET_LIMIT) break;
-      }
-
-      if (filtered.length === 0) {
-        throw new Error('필터 후 결과 없음');
-      }
-      return filtered;
-    }
-
     async function loadRanking(period) {
       const cached = getCachedRanking(period);
       if (cached) {
@@ -757,28 +651,27 @@
         </div>
       `;
 
-      const errors = [];
-
-      try {
-        const primaryItems = await fetchPrimaryData4Library(period);
-        setCachedRanking(period, primaryItems, '도서관정보나루');
-        renderItems(primaryItems, '도서관정보나루', true);
+      if (!SHEET_WEBAPP_URL || SHEET_WEBAPP_URL.startsWith('여기에_')) {
+        renderError('SHEET_WEBAPP_URL 미설정');
         return;
-      } catch (err) {
-        errors.push(`도서관 정보나루: ${err?.message || '조회 실패'}`);
       }
 
       try {
-        const secondaryItems = await fetchSecondaryGoogleBooks(period);
-        setCachedRanking(period, secondaryItems, 'Google 도서');
-        renderItems(secondaryItems, 'Google 도서', true);
-        return;
-      } catch (err) {
-        const msg = err?.message || '조회 실패';
-        errors.push(msg.includes('429') ? 'Google 도서: HTTP 429 (요청 한도 초과, 잠시 후 재시도)' : `Google 도서: ${msg}`);
-      }
+        const res = await fetch(`${SHEET_WEBAPP_URL}?period=${encodeURIComponent(period)}`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
+          throw new Error((data && data.error) || '데이터 없음');
+        }
 
-      renderError(errors.join(' / '));
+        const sourceName = data.source || '도서관정보나루';
+        setCachedRanking(period, data.items, sourceName);
+        renderItems(data.items, sourceName, true);
+      } catch (err) {
+        renderError(err && err.message ? err.message : '조회 실패');
+      }
     }
 
     function switchPeriod(period, btnEl) {
@@ -788,7 +681,7 @@
       if (switchTimer) clearTimeout(switchTimer);
       switchTimer = setTimeout(() => {
         loadRanking(period);
-      }, 250);
+      }, 200);
     }
 
     function stepStream(now) {
