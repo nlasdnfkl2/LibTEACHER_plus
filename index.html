@@ -19,6 +19,7 @@
       --orange: #ffb36b;
       --purple: #d4b3ff;
       --red: #ff7b7b;
+      --mint: #8df5d2;
       --border-thick: 3px solid #111111;
       --shadow-lg: 8px 8px 0 #111111;
       --shadow-md: 5px 5px 0 #111111;
@@ -171,6 +172,7 @@
     .nav-btn.inventory { background: var(--orange); }
     .nav-btn.lesson { background: var(--green); }
     .nav-btn.label { background: var(--purple); }
+    .nav-btn.collection { background: var(--mint); grid-column: 1 / -1; }
 
     .nav-btn:hover {
       transform: translate(-3px, -3px);
@@ -751,7 +753,7 @@
               <span class="live-dot" aria-hidden="true"></span>
               LibTEACHER+ v2.2
             </span>
-            <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨</span>
+            <span class="desk-tag">KDC/DDC · 제적 7% · 수서·점검 · 활용수업 · 서가라벨 · 내장서</span>
           </div>
           <div class="top-meta-right">
             <span class="session-badge is-guest" id="sessionBadge">공용 모드 · 저장 불가</span>
@@ -760,7 +762,7 @@
           </div>
         </div>
         <h1 class="top-title">사서 지원 서비스: LibTEACHER+</h1>
-        <p class="top-sub">작업 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~6 단축키 지원)</span></p>
+        <p class="top-sub">작업 공간을 선택하세요. <span style="opacity:0.75;">(숫자 키 1~7 단축키 지원)</span></p>
       </header>
 
       <nav class="launcher anim-pop-delay" aria-label="작업 페이지 선택">
@@ -829,6 +831,17 @@
           </div>
           <span class="nav-title">서가·청구기호 라벨</span>
           <span class="nav-desc">KDC 안내판 조판 · A4 즉시 인쇄</span>
+        </a>
+        <a href="my-collection.html" class="nav-btn collection btn-shine" data-hotkey="7">
+          <div class="nav-top-line">
+            <span class="nav-tag">MY COLLECTION</span>
+            <div class="nav-badges">
+              <button type="button" class="qr-mini-btn" data-qr-href="my-collection.html" data-qr-title="내 장서 관리" title="QR코드 보기">QR</button>
+              <span class="nav-shortcut">KEY [7]</span>
+            </div>
+          </div>
+          <span class="nav-title">내 장서 관리</span>
+          <span class="nav-desc">현재 장서 · 제적 예정 · 제적 장서(폐기 유무) · 정보나루 키워드·워드클라우드·노드 보기</span>
         </a>
       </nav>
 
@@ -1562,7 +1575,8 @@
       '3': 'acquisition.html',
       '4': 'inventory.html',
       '5': 'lesson.html',
-      '6': 'label.html'
+      '6': 'label.html',
+      '7': 'my-collection.html'
     };
 
     const params = new URLSearchParams(window.location.search);
@@ -1859,7 +1873,7 @@
 
     document.getElementById('closeQrModalBtn').addEventListener('click', closeQrModal);
     qrModal.addEventListener('click', (e) => {
-      if (e.target === qrModal) closeQrModal();
+      if (e.target.id === 'qrModal') closeQrModal();
     });
 
     document.querySelectorAll('.qr-mini-btn').forEach((btn) => {
@@ -1915,7 +1929,7 @@
 
     document.getElementById('closeBookModalBtn').addEventListener('click', closeBookModal);
     bookModal.addEventListener('click', (e) => {
-      if (e.target === bookModal) closeBookModal();
+      if (e.target.id === 'bookModal') closeBookModal();
     });
 
     let currentPeriod = 'daily';
