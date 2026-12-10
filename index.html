@@ -115,6 +115,16 @@
       gap: 5px;
     }
 
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 440px) {
+      .field-row-2 { grid-template-columns: 1fr; }
+    }
+
     .label-with-tip {
       display: inline-flex;
       align-items: center;
@@ -126,6 +136,12 @@
     .field label {
       font-size: 0.8rem;
       font-weight: 900;
+    }
+
+    .opt-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #555;
     }
 
     .info-badge {
@@ -172,7 +188,7 @@
       display: block;
     }
 
-    input[type="text"], input[type="password"], input[type="tel"] {
+    input[type="text"], input[type="password"], input[type="tel"], input[type="date"] {
       width: 100%;
       border: 2px solid var(--black);
       padding: 9px 11px;
@@ -275,10 +291,13 @@
 
     .modal-window {
       width: 100%;
-      max-width: 440px;
+      max-width: 460px;
+      max-height: 92vh;
       background: #ffffff;
       border: var(--border-thick);
       box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
     }
 
@@ -289,6 +308,7 @@
       gap: 8px;
       padding: 12px 16px;
       border-bottom: var(--border-thick);
+      flex-shrink: 0;
     }
     .modal-head.is-find-id { background: var(--orange); }
     .modal-head.is-signup { background: var(--cyan); }
@@ -298,7 +318,8 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
+      overflow-y: auto;
     }
 
     .mini-footer {
@@ -363,18 +384,22 @@
     </footer>
   </main>
 
-  <!-- 아이디 찾기 (이름 + 전화번호) 모달 -->
+  <!-- 아이디 찾기 (이름 + 생일 + 전화번호) 모달 -->
   <div class="modal-backdrop" id="findIdModal" role="dialog" aria-modal="true" aria-labelledby="findIdTitle">
     <div class="modal-window">
       <div class="modal-head is-find-id">
-        <span class="modal-title" id="findIdTitle">아이디 찾기 (이름 + 전화번호)</span>
+        <span class="modal-title" id="findIdTitle">아이디 찾기</span>
         <button type="button" class="btn" style="padding:4px 9px; font-size:0.76rem;" onclick="closeFindIdModal()">닫기</button>
       </div>
       <form class="modal-body" onsubmit="handleFindIdSubmit(event)">
         <div class="feedback-box" id="findIdFeedback"></div>
         <div class="field">
-          <label for="findIdName">이름</label>
-          <input type="text" id="findIdName" autocomplete="name" placeholder="가입 시 입력한 이름" required>
+          <label for="findIdName">이름 (소속·칭호 제외)</label>
+          <input type="text" id="findIdName" autocomplete="name" placeholder="예: 홍길동" required>
+        </div>
+        <div class="field">
+          <label for="findIdBirthdate">생일</label>
+          <input type="date" id="findIdBirthdate" autocomplete="bday" required>
         </div>
         <div class="field">
           <div class="label-with-tip">
@@ -403,28 +428,48 @@
       <form class="modal-body" onsubmit="handleSignupSubmit(event)">
         <div class="feedback-box" id="signupFeedback"></div>
         <div class="field">
-          <label for="signupUserId">아이디 (영문·숫자 · _ · - 3~30자)</label>
+          <label for="signupUserId">아이디 (영문·숫자 · _ · - 3~30자) *</label>
           <input type="text" id="signupUserId" pattern="[a-zA-Z0-9._-]{3,30}" placeholder="예: saseo_hong" required>
         </div>
         <div class="field">
-          <label for="signupName">이름 / 학교명</label>
-          <input type="text" id="signupName" placeholder="예: 홍길동 (OO중학교)" required>
+          <label for="signupName">이름 (아이디 찾기 기준) *</label>
+          <input type="text" id="signupName" autocomplete="name" placeholder="예: 홍길동 (소속·칭호 제외)" required>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="signupAffiliation">소속 <span class="opt-tag">(선택)</span></label>
+            <input type="text" id="signupAffiliation" placeholder="예: OO중학교 / 공주대">
+          </div>
+          <div class="field">
+            <label for="signupTitleInput">칭호 (이름 뒤 호칭) <span class="opt-tag">(선택)</span></label>
+            <input type="text" id="signupTitleInput" placeholder="예: 사서교사 / 선생님 / 교수">
+          </div>
         </div>
         <div class="field">
           <div class="label-with-tip">
-            <label for="signupPhone">전화번호</label>
+            <label for="signupBirthdate">생일 *</label>
+            <button type="button" class="info-badge" aria-label="생일 안내">!</button>
+            <span class="info-tooltip" role="tooltip">생일은 아이디 찾기에만 필요하며 암호화되어 저장됩니다.</span>
+          </div>
+          <input type="date" id="signupBirthdate" autocomplete="bday" required>
+        </div>
+        <div class="field">
+          <div class="label-with-tip">
+            <label for="signupPhone">전화번호 *</label>
             <button type="button" class="info-badge" aria-label="전화번호 안내">!</button>
             <span class="info-tooltip" role="tooltip">전화번호는 아이디 찾기에만 필요하며 암호화되어 저장됩니다.</span>
           </div>
-          <input type="tel" id="signupPhone" placeholder="예: 010-1234-5678" required>
+          <input type="tel" id="signupPhone" autocomplete="tel" placeholder="예: 010-1234-5678" required>
         </div>
-        <div class="field">
-          <label for="signupPassword">비밀번호 (4자 이상)</label>
-          <input type="password" id="signupPassword" minlength="4" placeholder="비밀번호 입력" required>
-        </div>
-        <div class="field">
-          <label for="signupPasswordConfirm">비밀번호 확인</label>
-          <input type="password" id="signupPasswordConfirm" minlength="4" placeholder="비밀번호 재입력" required>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="signupPassword">비밀번호 (4자 이상) *</label>
+            <input type="password" id="signupPassword" minlength="4" placeholder="비밀번호 입력" required>
+          </div>
+          <div class="field">
+            <label for="signupPasswordConfirm">비밀번호 확인 *</label>
+            <input type="password" id="signupPasswordConfirm" minlength="4" placeholder="비밀번호 재입력" required>
+          </div>
         </div>
         <button type="submit" class="btn success" id="signupSubmitBtn">가입하고 바로 시작</button>
       </form>
@@ -510,6 +555,7 @@
       setBoxMessage('findIdFeedback', '');
       setFoundIdBox('');
       document.getElementById('findIdName').value = '';
+      document.getElementById('findIdBirthdate').value = '';
       document.getElementById('findIdPhone').value = '';
       document.getElementById('findIdModal').classList.add('is-open');
       setTimeout(() => document.getElementById('findIdName').focus(), 40);
@@ -530,6 +576,7 @@
     async function handleFindIdSubmit(e) {
       e.preventDefault();
       const name = document.getElementById('findIdName').value.trim();
+      const birthdate = document.getElementById('findIdBirthdate').value.trim();
       const phone = document.getElementById('findIdPhone').value.trim();
       const btn = document.getElementById('findIdSubmitBtn');
 
@@ -538,8 +585,8 @@
       setBoxMessage('findIdFeedback', '일치하는 계정을 찾는 중입니다...', 'ok');
 
       try {
-        // Code.gs 에서 action === 'findUserId' 처리 구현 필요 ({ ok: true, userId: '...' })
-        const res = await callApi('findUserId', { name, phone });
+        // Code.gs 에서 action === 'findUserId' 처리 구현 필요 ({ name, birthdate, phone } -> { ok: true, userId: '...' })
+        const res = await callApi('findUserId', { name, birthdate, phone });
         if (!res || !res.ok || !res.userId) {
           setBoxMessage('findIdFeedback', (res && res.error) || '일치하는 회원 정보를 찾을 수 없습니다.', 'error');
           btn.disabled = false;
@@ -577,6 +624,9 @@
       e.preventDefault();
       const userId = document.getElementById('signupUserId').value.trim();
       const name = document.getElementById('signupName').value.trim();
+      const affiliation = document.getElementById('signupAffiliation').value.trim();
+      const title = document.getElementById('signupTitleInput').value.trim();
+      const birthdate = document.getElementById('signupBirthdate').value.trim();
       const phone = document.getElementById('signupPhone').value.trim();
       const password = document.getElementById('signupPassword').value;
       const confirmPw = document.getElementById('signupPasswordConfirm').value;
@@ -591,7 +641,15 @@
       setBoxMessage('signupFeedback', '계정을 생성하는 중입니다...', 'ok');
 
       try {
-        const res = await callApi('signup', { userId, name, phone, password });
+        const res = await callApi('signup', {
+          userId,
+          name,
+          affiliation,
+          title,
+          birthdate,
+          phone,
+          password
+        });
         if (!res || !res.ok) {
           setBoxMessage('signupFeedback', (res && res.error) || '회원가입에 실패했습니다.', 'error');
           btn.disabled = false;
