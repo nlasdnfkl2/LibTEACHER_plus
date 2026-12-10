@@ -321,7 +321,23 @@
       font-size: 0.92rem;
     }
 
-    .bib-text { padding-left: 1.8em; text-indent: -1.8em; }
+    .bib-text {
+      flex: 1;
+      padding-left: 1.8em;
+      text-indent: -1.8em;
+      outline: none;
+    }
+    .bib-text:focus {
+      background: #ffffff;
+      box-shadow: inset 0 0 0 2px var(--black);
+      padding: 4px 8px;
+      text-indent: 0;
+    }
+    .bib-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -338,7 +354,7 @@
       <span class="brutal-badge sky">02 · 출처 관리</span>
     </div>
     <nav class="nav-links" aria-label="페이지 이동">
-      <a href="index.html" class="nav-link-btn">⌂ 입장 페이지</a>
+      <a href="index.html" class="nav-link-btn">입장 페이지</a>
       <a href="weeding.html" class="nav-link-btn alt">← 장서관리</a>
       <a href="citation.html" class="nav-link-btn active">출처 관리</a>
     </nav>
@@ -442,9 +458,10 @@
 
     <div style="margin-top: 28px; padding-top: 18px; border-top: var(--border);">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <strong style="font-size: 1rem; font-weight: 900;">수업 배포용 누적 참고문헌 목록</strong>
+        <strong style="font-size: 1rem; font-weight: 900;">수업 배포용 누적 참고문헌 목록 (항목 클릭 시 직접 수정 가능)</strong>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="btn btn-sm" id="btn-sort-bib">가나다/ABC 정렬</button>
+          <button type="button" class="btn btn-sm" id="btn-export-txt">TXT 파일 저장</button>
           <button type="button" class="btn btn-green btn-sm" id="btn-copy-all">전체 일괄 복사</button>
           <button type="button" class="btn btn-pink btn-sm" id="btn-clear-bib">목록 초기화</button>
         </div>
@@ -465,9 +482,9 @@
 </div>
 
 <aside class="frog-easter-toast" id="frogToast" role="status" aria-live="polite">
-  <div>🐸 <strong>개구리 사서 모드 발견!</strong> 오래된 장서는 정리하고, 튼튼한 출처만 남기는 중.</div>
+  <div><strong>개구리 사서 모드</strong> — 오래된 장서는 정리하고, 튼튼한 출처만 남깁니다.</div>
   <span class="frog-ascii">  @..@       (o  o)
- ( >__< )     ^^  ^^   개굴!</span>
+ ( >__< )     ^^  ^^</span>
 </aside>
 
 <script src="common.js"></script>
@@ -498,6 +515,11 @@
     try {
       localStorage.setItem(BIB_STORAGE_KEY, JSON.stringify(bibItems));
     } catch {}
+  }
+
+  function getTodayKoreanStr() {
+    const now = new Date();
+    return `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   }
 
   citeType.addEventListener('change', () => {
@@ -566,7 +588,6 @@
       .replace(/[^0-9a-z가-힣]/g, '');
   }
 
-  // 저자명에서 '지음', '옮김', '(지은이)' 등 서점 표기 접미어 정리
   function cleanAuthorName(rawAuthor) {
     if (!rawAuthor) return '';
     return String(rawAuthor)
@@ -581,7 +602,6 @@
       .join(', ');
   }
 
-  // 중복 판별용 핵심 도서명 키 (부제·괄호·공백 제거)
   function getBookDedupeKey(rec) {
     const baseTitle = String(rec.title || '')
       .split(/[:(\[－—]/)[0]
@@ -596,7 +616,6 @@
     return /[가-힣]/.test(String(str || ''));
   }
 
-  // 다중 서점·DB 결과 중복 제거 및 누락 필드 병합
   function deduplicateBooks(rawList) {
     const merged = [];
 
@@ -619,7 +638,6 @@
       const existing = merged.find(m => {
         const mKey = getBookDedupeKey(m);
         if (mKey.titleKey !== titleKey) return false;
-        // 저자가 둘 다 있으면 첫 저자 일치 여부 확인, 한쪽이라도 저자 미상이면 동일 도서로 병합
         if (mKey.firstAuthor && firstAuthor) {
           return mKey.firstAuthor === firstAuthor ||
                  mKey.firstAuthor.includes(firstAuthor) ||
@@ -631,11 +649,9 @@
       if (!existing) {
         merged.push(item);
       } else {
-        // 출처 병합
         item.sources.forEach(src => {
           if (src && !existing.sources.includes(src)) existing.sources.push(src);
         });
-        // 빈 서지 항목 보완 및 한글 표기 우선 적용
         if (!existing.author && item.author) existing.author = item.author;
         else if (item.author && hasKorean(item.author) && !hasKorean(existing.author)) existing.author = item.author;
 
@@ -646,7 +662,6 @@
 
         if (!existing.detail && item.detail) existing.detail = item.detail;
         if (!existing.url && item.url) existing.url = item.url;
-        // 국내 서점 상세 링크가 있으면 우선 반영
         if (item.url && /kyobobook\.co\.kr|aladin\.co\.kr/.test(item.url)) {
           existing.url = item.url;
         }
@@ -802,7 +817,6 @@
     return data.contents || '';
   }
 
-  // 1) 교보문고 검색 파싱
   async function fetchKyoboBooks(queryStr) {
     const target = `https://search.kyobobook.co.kr/web/search?vPstrKeyWord=${encodeURIComponent(queryStr)}`;
     const html = await fetchViaCorsProxy(target);
@@ -844,7 +858,6 @@
     return items.slice(0, 8);
   }
 
-  // 2) 알라딘 검색 파싱
   async function fetchAladinBooks(queryStr) {
     const target = `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord=${encodeURIComponent(queryStr)}`;
     const html = await fetchViaCorsProxy(target);
@@ -887,7 +900,6 @@
     return items.slice(0, 8);
   }
 
-  // 3) Google Books API (ISBN + 한국어 우선 + 일반)
   async function fetchGoogleBooks(queryStr) {
     const isbn = queryStr.replace(/[^0-9Xx]/g, '');
     const results = [];
@@ -921,7 +933,6 @@
     return results;
   }
 
-  // 4) Apple Books 한국 스토어 API (CORS 기본 지원, 국내 단행본 풍부)
   async function fetchAppleBooksKR(queryStr) {
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(queryStr)}&media=ebook&country=kr&limit=10`;
     const res = await fetchWithTimeout(url, {}, 4000);
@@ -938,7 +949,6 @@
     })).filter(r => r.title);
   }
 
-  // 5) Open Library API (해외 단행본 보완)
   async function fetchOpenLibraryBooks(queryStr) {
     const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(queryStr)}&limit=6`;
     const res = await fetchWithTimeout(url, {}, 4000);
@@ -955,7 +965,6 @@
     })).filter(r => r.title);
   }
 
-  // 다중 소스 통합 단행본 검색 + 중복 제거
   async function fetchBookCandidates(queryStr) {
     const settled = await Promise.allSettled([
       fetchKyoboBooks(queryStr),
@@ -1075,7 +1084,7 @@
     try {
       const u = new URL(normalized);
       const now = new Date();
-      const dateStr = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+      const dateStr = getTodayKoreanStr();
       const rec = {
         sources: ['URL 추출'],
         author: document.getElementById('meta-author').value.trim(),
@@ -1149,13 +1158,13 @@
         return [`${author}.`, `${year}.`, title ? `"${title}."` : '', journalPart ? `${journalPart}.` : '', url]
           .filter(Boolean).join(' ');
       }
-      const todayStr = `${new Date().getFullYear()}년`;
+      const accessed = det || getTodayKoreanStr();
       return [
         `${author}.`,
         `${year}.`,
         title ? `"${title}."` : '',
         pub ? `${pub}.` : '',
-        `[인용일자: ${det || todayStr}].`,
+        `[인용일자: ${accessed}].`,
         url ? `<${url}>.` : ''
       ].filter(Boolean).join(' ');
     }
@@ -1170,16 +1179,16 @@
         return [`${author} (${year}).`, title ? `${title}.` : '', journalPart ? `${journalPart}.` : '', url]
           .filter(Boolean).join(' ');
       }
+      const accessed = det || getTodayKoreanStr();
       return [
         `${author} (${year}).`,
         title ? `${title}.` : '',
         pub ? `${pub}.` : '',
-        det ? `${det} 검색,` : '',
+        `${accessed} 검색,`,
         url
       ].filter(Boolean).join(' ');
     }
 
-    // MLA 9판
     if (t === 'book') {
       const tail = [pub, year].filter(Boolean).join(', ');
       return [`${author}.`, title ? `${title}.` : '', tail ? `${tail}.` : '']
@@ -1190,8 +1199,9 @@
       return [`${author}.`, title ? `"${title}."` : '', tail ? `${tail}.` : '']
         .filter(Boolean).join(' ');
     }
+    const accessed = det || getTodayKoreanStr();
     const webTail = [pub, year, url].filter(Boolean).join(', ');
-    return [`${author}.`, title ? `"${title}."` : '', webTail ? `${webTail}.` : '', det ? `${det} 접속.` : '']
+    return [`${author}.`, title ? `"${title}."` : '', webTail ? `${webTail}.` : '', `${accessed} 접속.`]
       .filter(Boolean).join(' ');
   }
 
@@ -1256,6 +1266,22 @@
     bibItems.sort((a, b) => a.localeCompare(b, 'ko'));
     saveBib();
     renderBibList();
+    notifyCite('참고문헌 목록을 가나다/ABC 순으로 정렬했습니다.');
+  });
+
+  document.getElementById('btn-export-txt').addEventListener('click', () => {
+    if (!bibItems.length) return notifyCite('저장할 누적 참고문헌 목록이 없습니다.');
+    const content = bibItems.join('\n\n');
+    const blob = new Blob(['\ufeff' + content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `참고문헌_목록_${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notifyCite('참고문헌 TXT 파일을 다운로드했습니다.');
   });
 
   document.getElementById('btn-copy-all').addEventListener('click', () => {
@@ -1283,14 +1309,35 @@
       const li = document.createElement('li');
       li.className = 'bib-row';
       li.innerHTML = `
-        <div class="bib-text">${esc(text)}</div>
-        <button type="button" class="btn btn-pink btn-sm">삭제</button>
+        <div class="bib-text" contenteditable="true" title="클릭하여 직접 수정">${esc(text)}</div>
+        <div class="bib-actions">
+          <button type="button" class="btn btn-sm btn-copy-item">복사</button>
+          <button type="button" class="btn btn-pink btn-sm btn-del-item">삭제</button>
+        </div>
       `;
-      li.querySelector('button').addEventListener('click', () => {
+
+      const textDiv = li.querySelector('.bib-text');
+      textDiv.addEventListener('blur', () => {
+        const updated = textDiv.textContent.trim();
+        if (updated) {
+          bibItems[idx] = updated;
+        } else {
+          bibItems.splice(idx, 1);
+        }
+        saveBib();
+        renderBibList();
+      });
+
+      li.querySelector('.btn-copy-item').addEventListener('click', () => {
+        copyTextSafe(bibItems[idx], '해당 참고문헌 항목을 복사했습니다.');
+      });
+
+      li.querySelector('.btn-del-item').addEventListener('click', () => {
         bibItems.splice(idx, 1);
         saveBib();
         renderBibList();
       });
+
       ul.appendChild(li);
     });
   }
