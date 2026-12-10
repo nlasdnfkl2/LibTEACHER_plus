@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="common.css">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
       --bg: #f8f6f0;
       --black: #111111;
@@ -59,6 +59,7 @@
     .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
     .btn.primary { background: var(--yellow); }
     .btn.success { background: var(--green); }
+    .btn.accent { background: var(--cyan); }
     .btn.sm { padding: 5px 10px; font-size: 0.78rem; box-shadow: 2px 2px 0 var(--black); }
     .btn.sm.active-filter { background: var(--yellow); }
 
@@ -185,8 +186,81 @@
       font-size: 0.84rem;
       font-weight: 800;
     }
+
+    /* 최신 인기 도서 선택 팝업 */
+    .pop-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.62);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 9990;
+    }
+    .pop-modal-backdrop.is-open { display: flex; }
+    .pop-modal-window {
+      width: 100%;
+      max-width: 980px;
+      max-height: 88vh;
+      background: #ffffff;
+      border: var(--border);
+      box-shadow: 8px 8px 0 var(--black);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pop-modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      background: var(--cyan);
+      border-bottom: var(--border);
+      flex-wrap: wrap;
+    }
+    .pop-modal-title { font-size: 1.05rem; font-weight: 900; }
+    .pop-modal-sub { font-size: 0.78rem; font-weight: 800; color: #222; margin-top: 2px; }
+    .pop-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: #faf8f2;
+      border-bottom: 2px solid var(--black);
+      flex-wrap: wrap;
+    }
+    .pop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pop-list-wrap {
+      flex: 1;
+      overflow: auto;
+      padding: 14px 18px;
+    }
+    .pop-list-wrap table th, .pop-list-wrap table td { padding: 8px 10px; font-size: 0.82rem; }
+    .pop-list-wrap tr.is-owned { background: #fff4f6; }
+    .pop-list-wrap tr.is-wishdup { background: #fffbe6; }
+    .pop-modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      background: #f3efe6;
+      border-top: var(--border);
+      flex-wrap: wrap;
+    }
+    .pop-foot-meta { font-size: 0.82rem; font-weight: 800; }
+    input[type="checkbox"].pop-chk {
+      width: 17px;
+      height: 17px;
+      accent-color: #111111;
+      cursor: pointer;
+    }
+
     @media print {
-      .no-print { display: none !important; }
+      .no-print, .pop-modal-backdrop { display: none !important; }
       body { padding: 0; background: #fff; max-width: none; }
       .card, table, .stat-box { box-shadow: none; border: 2px solid #000; }
     }
@@ -205,6 +279,7 @@
       <h1>수서·희망도서 자동 검토기</h1>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn accent" onclick="openPopularModal()">최신 인기 도서 불러오기</button>
       <button type="button" class="btn" onclick="loadSampleData()">샘플 데이터 채우기</button>
       <button type="button" class="btn" onclick="clearAllData()">입력 초기화</button>
       <a href="index.html" class="btn">← 메인으로</a>
@@ -292,12 +367,82 @@
     </div>
   </div>
 
+  <!-- 최신 인기 도서 선택 모달 -->
+  <div class="pop-modal-backdrop" id="popularModal" role="dialog" aria-modal="true" aria-labelledby="popModalTitle">
+    <div class="pop-modal-window">
+      <div class="pop-modal-head">
+        <div>
+          <div class="pop-modal-title" id="popModalTitle">최신 인기 도서 목록 — 수서 대상 선택</div>
+          <div class="pop-modal-sub" id="popModalMeta">기준일 및 정보원 확인 중...</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" class="btn sm" onclick="fetchPopularBooks(currentPopPeriod, true)">목록 새로고침</button>
+          <button type="button" class="btn sm" id="closePopModalBtn">닫기</button>
+        </div>
+      </div>
+
+      <div class="pop-toolbar">
+        <div class="pop-tabs" role="tablist" aria-label="인기 도서 기간">
+          <button type="button" class="btn sm active-filter" data-pop-period="daily" onclick="switchPopPeriod('daily', this)">일간</button>
+          <button type="button" class="btn sm" data-pop-period="weekly" onclick="switchPopPeriod('weekly', this)">주간</button>
+          <button type="button" class="btn sm" data-pop-period="monthly" onclick="switchPopPeriod('monthly', this)">월간</button>
+          <button type="button" class="btn sm" data-pop-period="steady" onclick="switchPopPeriod('steady', this)">스테디셀러</button>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="popSearchInput" placeholder="서명·저자·출판사 검색" oninput="renderPopularTable()">
+          <button type="button" class="btn sm" onclick="toggleSelectUnowned(true)">미소장 전체 선택</button>
+          <button type="button" class="btn sm" onclick="toggleSelectUnowned(false)">선택 해제</button>
+        </div>
+      </div>
+
+      <div class="pop-list-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:42px; text-align:center;">선택</th>
+              <th style="width:58px;">순위</th>
+              <th>장서 현황</th>
+              <th>ISBN</th>
+              <th>서명</th>
+              <th>저자</th>
+              <th>출판사 / 부가정보</th>
+              <th>정가(원)</th>
+            </tr>
+          </thead>
+          <tbody id="popListBody">
+            <tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">인기 도서 목록을 불러오는 중입니다...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pop-modal-foot">
+        <div class="pop-foot-meta" id="popSelectedSummary">선택된 도서: 0권</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.82rem; font-weight:800; cursor:pointer;">
+            <input type="checkbox" id="autoAnalyzeAfterImport" checked>
+            가져온 뒤 즉시 검토 실행
+          </label>
+          <button type="button" class="btn success" onclick="importSelectedPopularBooks()">선택 도서를 수서 목록에 추가</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="common.js"></script>
   <script>
     const STORAGE_KEY = 'libteacher_acquisition_v1';
+    const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
+    const POP_CACHE_PREFIX = 'libteacher_acq_pop_v1_';
+    const POP_CACHE_TTL_MS = 30 * 60 * 1000;
+
     let reviewedList = [];
     let currentFilter = 'ALL';
     let currentBudgetSum = 0;
+
+    let currentPopPeriod = 'daily';
+    let currentPopSource = '도서관정보나루';
+    let currentPopUpdatedAt = '';
+    let popularRows = [];
 
     function handleFileUpload(e, targetId) {
       const file = e.target.files[0];
@@ -390,6 +535,340 @@
       return normalizeStr(String(s || '').split(/[:(\[－—]/)[0]);
     }
 
+    function normalizeIsbn(raw) {
+      return String(raw || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+    }
+
+    // 현재 STEP 1 소장목록 및 STEP 2 희망도서 목록 스냅샷 생성
+    function buildCatalogSets() {
+      const ownedLines = document.getElementById('ownedInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const wishLines = document.getElementById('wishInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+      const ownedIsbns = new Set();
+      const ownedTitles = new Set();
+
+      ownedLines.forEach(line => {
+        const parts = line.split(',').map(p => p.trim());
+        const isbn = normalizeIsbn(parts[0]);
+        if (isbn) ownedIsbns.add(isbn);
+        if (parts[1]) {
+          const normT = normalizeStr(parts[1]);
+          if (normT) ownedTitles.add(normT);
+          const baseT = stripSubtitle(parts[1]);
+          if (baseT) ownedTitles.add(baseT);
+        }
+      });
+
+      const wishIsbns = new Set();
+      const wishTitles = new Set();
+
+      wishLines.forEach(line => {
+        const parts = line.split(',').map(p => p.trim());
+        const isbn = normalizeIsbn(parts[0]);
+        if (isbn) wishIsbns.add(isbn);
+        if (parts[1]) {
+          const normT = normalizeStr(parts[1]);
+          if (normT) wishTitles.add(normT);
+          const baseT = stripSubtitle(parts[1]);
+          if (baseT) wishTitles.add(baseT);
+        }
+      });
+
+      return {
+        hasOwnedInput: ownedLines.length > 0,
+        ownedIsbns,
+        ownedTitles,
+        wishIsbns,
+        wishTitles
+      };
+    }
+
+    function checkHoldingStatus(book, sets) {
+      const isbn = normalizeIsbn(book.isbn || book.isbn13 || '');
+      const normTitle = normalizeStr(book.title || '');
+      const baseTitle = stripSubtitle(book.title || '');
+
+      const isOwned =
+        (isbn && sets.ownedIsbns.has(isbn)) ||
+        (normTitle && sets.ownedTitles.has(normTitle)) ||
+        (baseTitle && sets.ownedTitles.has(baseTitle));
+
+      if (isOwned) {
+        return { code: 'OWNED', label: '기소장', pillClass: 'st-dup', defaultChecked: false };
+      }
+
+      const isWishDup =
+        (isbn && sets.wishIsbns.has(isbn)) ||
+        (normTitle && sets.wishTitles.has(normTitle)) ||
+        (baseTitle && sets.wishTitles.has(baseTitle));
+
+      if (isWishDup) {
+        return { code: 'WISH_DUP', label: '신청중복', pillClass: 'st-warn', defaultChecked: false };
+      }
+
+      return {
+        code: 'NEW',
+        label: sets.hasOwnedInput ? '미소장(신규)' : '목록미대조',
+        pillClass: sets.hasOwnedInput ? 'st-ok' : 'st-warn',
+        defaultChecked: true
+      };
+    }
+
+    function parsePublisherAndPrice(item) {
+      const rawMeta = String(item.meta || '');
+      const segments = rawMeta.split('·').map(s => s.trim()).filter(Boolean);
+      let publisher = segments[0] || '정보원 미상';
+      let price = Number(String(item.price || '').replace(/[^0-9]/g, '')) || 0;
+
+      // meta 문자열에 '원'이나 '가격' 단서가 있으면 정가 추정 추출
+      const priceMatch = rawMeta.match(/(?:정가|가격)?\s*([1-9][0-9,]{2,6})\s*원/);
+      if (!price && priceMatch) {
+        price = Number(priceMatch[1].replace(/,/g, '')) || 0;
+        publisher = rawMeta.replace(priceMatch[0], '').replace(/·\s*$/, '').trim() || publisher;
+      }
+
+      return { publisher, metaDisplay: rawMeta || '-', price };
+    }
+
+    function extractIsbnFromItem(item) {
+      const direct = normalizeIsbn(item.isbn || item.isbn13 || '');
+      if (direct) return direct;
+      const urlStr = String(item.detailUrl || item.url || item.link || '');
+      const m = urlStr.match(/isbn=(97[89][0-9]{10})/i);
+      return m ? m[1] : '';
+    }
+
+    function openPopularModal() {
+      const modal = document.getElementById('popularModal');
+      modal.classList.add('is-open');
+      fetchPopularBooks(currentPopPeriod, false);
+    }
+
+    function closePopularModal() {
+      document.getElementById('popularModal').classList.remove('is-open');
+    }
+
+    document.getElementById('closePopModalBtn').addEventListener('click', closePopularModal);
+    document.getElementById('popularModal').addEventListener('click', (e) => {
+      if (e.target.id === 'popularModal') closePopularModal();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePopularModal();
+    });
+
+    function switchPopPeriod(period, btnEl) {
+      currentPopPeriod = period;
+      document.querySelectorAll('[data-pop-period]').forEach(b => b.classList.remove('active-filter'));
+      if (btnEl) btnEl.classList.add('active-filter');
+      fetchPopularBooks(period, false);
+    }
+
+    function getCachedPop(period) {
+      try {
+        const raw = sessionStorage.getItem(`${POP_CACHE_PREFIX}${period}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 && (Date.now() - parsed.ts < POP_CACHE_TTL_MS)) {
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function setCachedPop(period, payload) {
+      try {
+        sessionStorage.setItem(`${POP_CACHE_PREFIX}${period}`, JSON.stringify(Object.assign({}, payload, { ts: Date.now() })));
+      } catch (_) {}
+    }
+
+    async function fetchPopularBooks(period, forceRefresh = false) {
+      const tbody = document.getElementById('popListBody');
+      const metaEl = document.getElementById('popModalMeta');
+
+      if (!forceRefresh) {
+        const cached = getCachedPop(period);
+        if (cached) {
+          applyPopularData(cached);
+          return;
+        }
+      }
+
+      metaEl.textContent = '최신 인기 도서 목록을 조회하는 중입니다...';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#666;">데이터를 불러오는 중입니다...</td></tr>';
+
+      try {
+        const qs = new URLSearchParams({
+          period,
+          refreshIfStale: '1',
+          retryPrimary: forceRefresh ? '1' : '0'
+        });
+        const res = await fetch(`${SHEET_WEBAPP_URL}?${qs.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
+          throw new Error((data && data.error) || '인기 도서 데이터 없음');
+        }
+        const normalizedPayload = {
+          source: data.source || '도서관정보나루',
+          updatedAt: data.updatedAt || '',
+          items: data.items
+        };
+        setCachedPop(period, normalizedPayload);
+        applyPopularData(normalizedPayload);
+      } catch (err) {
+        metaEl.textContent = `조회 실패: ${err && err.message ? err.message : '알 수 없는 오류'}`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#7a0019; font-weight:800;">인기 도서 목록을 불러오지 못했습니다. (${escapeHtml(err && err.message ? err.message : '오류')})</td></tr>`;
+      }
+    }
+
+    function applyPopularData(payload) {
+      const sets = buildCatalogSets();
+      currentPopSource = payload.source || '도서관정보나루';
+      currentPopUpdatedAt = payload.updatedAt || '';
+
+      const dateStr = currentPopUpdatedAt ? currentPopUpdatedAt.slice(0, 10) : '기준일 미상';
+      const catalogHint = sets.hasOwnedInput
+        ? `STEP 1 소장목록(${sets.ownedIsbns.size + sets.ownedTitles.size}건 기준) 대조 완료`
+        : 'STEP 1 소장목록 미입력 — 미소장 여부는 수서 후 검토에서 확인 권장';
+
+      document.getElementById('popModalMeta').textContent =
+        `기준일: ${dateStr} · 정보원: ${currentPopSource} · ${catalogHint}`;
+
+      popularRows = payload.items.map((raw, idx) => {
+        const isbn = extractIsbnFromItem(raw);
+        const title = String(raw.title || '').trim();
+        const author = String(raw.author || '-').trim();
+        const { publisher, metaDisplay, price } = parsePublisherAndPrice(raw);
+        const holding = checkHoldingStatus({ isbn, title }, sets);
+
+        return {
+          uid: `${periodSafeId(currentPopPeriod)}_${idx}_${normalizeStr(title).slice(0, 12)}`,
+          rank: raw.rank || (idx + 1),
+          isbn,
+          title,
+          author,
+          publisher,
+          metaDisplay,
+          price,
+          holding,
+          checked: holding.defaultChecked
+        };
+      });
+
+      renderPopularTable();
+    }
+
+    function periodSafeId(p) {
+      return String(p || 'daily').replace(/[^a-zA-Z0-9]/g, '');
+    }
+
+    function renderPopularTable() {
+      const tbody = document.getElementById('popListBody');
+      const q = (document.getElementById('popSearchInput').value || '').trim().toLowerCase();
+
+      const filtered = popularRows.filter(row => {
+        if (!q) return true;
+        return (
+          row.title.toLowerCase().includes(q) ||
+          row.author.toLowerCase().includes(q) ||
+          row.publisher.toLowerCase().includes(q) ||
+          row.isbn.toLowerCase().includes(q) ||
+          row.holding.label.toLowerCase().includes(q)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#555;">검색 조건에 맞는 도서가 없습니다.</td></tr>';
+        updatePopSelectedSummary();
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(row => {
+        const rowClass = row.holding.code === 'OWNED' ? 'is-owned' : (row.holding.code === 'WISH_DUP' ? 'is-wishdup' : '');
+        return `
+          <tr class="${rowClass}">
+            <td style="text-align:center;">
+              <input type="checkbox" class="pop-chk" data-uid="${escapeHtml(row.uid)}" ${row.checked ? 'checked' : ''} onchange="togglePopRow('${escapeHtml(row.uid)}', this.checked)">
+            </td>
+            <td><strong>#${escapeHtml(row.rank)}</strong></td>
+            <td><span class="status-pill ${row.holding.pillClass}">${escapeHtml(row.holding.label)}</span></td>
+            <td>${escapeHtml(row.isbn || '-')}</td>
+            <td><strong>${escapeHtml(row.title)}</strong></td>
+            <td>${escapeHtml(row.author)}</td>
+            <td>${escapeHtml(row.metaDisplay)}</td>
+            <td>
+              <input type="number" min="0" step="500" value="${row.price}" style="width:92px; padding:4px 6px; font-size:0.78rem;" onchange="updatePopPrice('${escapeHtml(row.uid)}', this.value)">
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      updatePopSelectedSummary();
+    }
+
+    function togglePopRow(uid, checked) {
+      const target = popularRows.find(r => r.uid === uid);
+      if (target) target.checked = Boolean(checked);
+      updatePopSelectedSummary();
+    }
+
+    function updatePopPrice(uid, val) {
+      const target = popularRows.find(r => r.uid === uid);
+      if (target) target.price = Number(String(val).replace(/[^0-9]/g, '')) || 0;
+      updatePopSelectedSummary();
+    }
+
+    function toggleSelectUnowned(selectUnowned) {
+      popularRows.forEach(r => {
+        if (!selectUnowned) {
+          r.checked = false;
+        } else {
+          r.checked = r.holding.code !== 'OWNED';
+        }
+      });
+      renderPopularTable();
+    }
+
+    function updatePopSelectedSummary() {
+      const selected = popularRows.filter(r => r.checked);
+      const ownedSelected = selected.filter(r => r.holding.code === 'OWNED').length;
+      const estSum = selected.reduce((acc, r) => acc + (Number(r.price) || 0), 0);
+      const warnText = ownedSelected > 0 ? ` · 기소장 포함 ${ownedSelected}권` : '';
+      document.getElementById('popSelectedSummary').textContent =
+        `선택된 도서: ${selected.length}권 (예상 합계: ${estSum.toLocaleString()}원)${warnText}`;
+    }
+
+    function importSelectedPopularBooks() {
+      const selected = popularRows.filter(r => r.checked && r.title);
+      if (!selected.length) {
+        alert('수서 목록에 추가할 도서를 1권 이상 선택해 주세요.');
+        return;
+      }
+
+      const wishTextarea = document.getElementById('wishInput');
+      const existingLines = wishTextarea.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const newLines = selected.map(r => {
+        const cleanTitle = r.title.replace(/,/g, ' ');
+        const cleanAuthor = r.author.replace(/,/g, ' ');
+        const cleanPub = r.publisher.replace(/,/g, ' ');
+        const requester = `인기도서(${currentPopPeriod})`;
+        return `${r.isbn || ''}, ${cleanTitle}, ${cleanAuthor}, ${cleanPub}, ${r.price || 0}, ${requester}`;
+      });
+
+      wishTextarea.value = [...existingLines, ...newLines].join('\n');
+      updateCounts();
+      saveState();
+      closePopularModal();
+
+      if (document.getElementById('autoAnalyzeAfterImport').checked) {
+        analyzeBooks();
+      }
+    }
+
     function refreshBudgetStatus() {
       const budgetLimitRaw = document.getElementById('budgetLimit').value;
       const budgetLimit = Number(budgetLimitRaw);
@@ -413,23 +892,10 @@
     }
 
     function analyzeBooks() {
-      const ownedLines = document.getElementById('ownedInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       const wishLines = document.getElementById('wishInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       const priceLimit = Number(document.getElementById('priceLimit').value);
       const hasPriceLimit = !isNaN(priceLimit) && priceLimit > 0;
-
-      const ownedIsbns = new Set();
-      const ownedTitles = new Set();
-
-      ownedLines.forEach(line => {
-        const parts = line.split(',').map(p => p.trim());
-        if (parts[0]) ownedIsbns.add(parts[0].replace(/[^0-9Xx]/g, '').toUpperCase());
-        if (parts[1]) {
-          ownedTitles.add(normalizeStr(parts[1]));
-          const baseT = stripSubtitle(parts[1]);
-          if (baseT) ownedTitles.add(baseT);
-        }
-      });
+      const sets = buildCatalogSets();
 
       const seenWishIsbns = new Set();
       const seenWishTitles = new Set();
@@ -439,7 +905,7 @@
       wishLines.forEach((line, idx) => {
         const [isbnRaw = '', title = '', author = '-', publisher = '-', priceRaw = '0', requester = '-'] =
           line.split(',').map(p => p.trim());
-        const isbn = isbnRaw.replace(/[^0-9Xx]/g, '').toUpperCase();
+        const isbn = normalizeIsbn(isbnRaw);
         const price = Number(String(priceRaw).replace(/[^0-9]/g, '')) || 0;
         const normTitle = normalizeStr(title);
         const baseTitle = stripSubtitle(title);
@@ -452,16 +918,16 @@
           (isbn && seenWishIsbns.has(isbn)) ||
           (!isbn && baseTitle && seenWishTitles.has(baseTitle));
 
-        if (isbn && ownedIsbns.has(isbn)) {
+        if (isbn && sets.ownedIsbns.has(isbn)) {
           status = '제외(기소장)';
           statusClass = 'st-dup';
           reason = '도서관 동일 ISBN 소장 중';
           dupCount++;
-        } else if (normTitle && ownedTitles.has(normTitle)) {
+        } else if (normTitle && sets.ownedTitles.has(normTitle)) {
           status = '보류(유사서명)';
           statusClass = 'st-warn';
           reason = '동일·유사 서명 소장 확인 필요';
-        } else if (baseTitle && ownedTitles.has(baseTitle)) {
+        } else if (baseTitle && sets.ownedTitles.has(baseTitle)) {
           status = '보류(유사서명)';
           statusClass = 'st-warn';
           reason = '주제명 기준 기소장 여부 확인 필요';
