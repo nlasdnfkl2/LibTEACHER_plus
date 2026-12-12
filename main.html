@@ -711,6 +711,11 @@
       width: 100%;
     }
 
+    .auth-input.bday-text-input {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+    }
+
     .auth-guest-box {
       background: #fffbe6;
       border: 2px solid var(--black);
@@ -966,8 +971,8 @@
         <div class="auth-feedback" id="profileCompletionFeedback"></div>
 
         <div class="auth-field">
-          <label for="profileBirthdateInput">생일 (필수)</label>
-          <input type="date" id="profileBirthdateInput" class="auth-input" autocomplete="bday" required>
+          <label for="profileBirthdateInput">생일 (YYYY-MM-DD, 필수)</label>
+          <input type="text" class="auth-input bday-text-input" id="profileBirthdateInput" inputmode="numeric" maxlength="10" autocomplete="bday" placeholder="예: 2004-04-01" required>
           <span class="auth-field-hint">아이디 찾기 본인 확인용으로만 사용되며 암호화 저장됩니다.</span>
         </div>
 
@@ -1149,6 +1154,35 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
+
+    function formatBirthdateInput(raw) {
+      const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+      if (digits.length <= 4) return digits;
+      if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+      return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+    }
+
+    function isValidBirthdateStr(str) {
+      const m = String(str || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return false;
+      const y = Number(m[1]);
+      const mo = Number(m[2]);
+      const d = Number(m[3]);
+      if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(Date.UTC(y, mo - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+    }
+
+    (function initProfileBirthdateInput() {
+      const el = document.getElementById('profileBirthdateInput');
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const formatted = formatBirthdateInput(el.value);
+        if (el.value !== formatted) {
+          el.value = formatted;
+        }
+      });
+    })();
 
     /* --- 간단한 생일 축하 이펙트 --- */
     let birthdayPlayedInSession = false;
@@ -1359,12 +1393,18 @@
       e.preventDefault();
       if (!currentAuthState.token) return;
 
-      const birthdate = document.getElementById('profileBirthdateInput').value.trim();
+      const birthdate = formatBirthdateInput(document.getElementById('profileBirthdateInput').value).trim();
+      document.getElementById('profileBirthdateInput').value = birthdate;
       const phone = document.getElementById('profilePhoneInput').value.trim();
       const btn = document.getElementById('profileCompletionSubmitBtn');
 
-      if (!birthdate || !phone) {
-        setProfileFeedback('생일과 전화번호를 모두 입력해 주세요.', 'error');
+      if (!isValidBirthdateStr(birthdate)) {
+        setProfileFeedback('생일을 YYYY-MM-DD 형식(예: 2004-04-01)으로 정확히 입력해 주세요.', 'error');
+        return;
+      }
+
+      if (!phone) {
+        setProfileFeedback('전화번호를 입력해 주세요.', 'error');
         return;
       }
 
