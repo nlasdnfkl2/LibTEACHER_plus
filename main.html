@@ -1134,11 +1134,11 @@
   <script>
     const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
     const PRIMARY_SOURCE_NAME = '도서관정보나루';
-    const CACHE_KEY_PREFIX = 'libteacher_sheet_rank_v2_';
-    const CACHE_TTL_MS = 30 * 60 * 1000;
+    const CACHE_KEY_PREFIX = 'libteacher_sheet_rank_v3_';
     const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
     const memoryCache = new Map();
 
+    // 날짜 기준 경과 일수 상한 (KST 달력 날짜 차이 기준)
     const PERIOD_MAX_AGE_DAYS = {
       daily: 1,
       weekly: 7,
@@ -1795,29 +1795,64 @@
       } catch (_) {}
     });
 
-    function parseUpdatedDate(raw) {
-      if (!raw) return null;
+    /* --- KST 달력 날짜 기준 만료 계산 --- */
+    function getKstYmdFromDate(dateObj) {
+      if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Seoul',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(dateObj);
+        const y = parts.find(p => p.type === 'year')?.value || '';
+        const m = parts.find(p => p.type === 'month')?.value || '';
+        const d = parts.find(p => p.type === 'day')?.value || '';
+        return (y && m && d) ? `${y}-${m}-${d}` : '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function extractYmdString(raw) {
+      if (!raw) return '';
       const str = String(raw).trim();
-      if (!str) return null;
+      if (!str) return '';
+      const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) return `${match[1]}-${match[2]}-${match[3]}`;
       const normalized = str.includes('T') ? str : str.replace(' ', 'T') + '+09:00';
       const d = new Date(normalized);
-      if (!isNaN(d.getTime())) return d;
+      if (!isNaN(d.getTime())) return getKstYmdFromDate(d);
       const fb = new Date(str);
-      return isNaN(fb.getTime()) ? null : fb;
+      return !isNaN(fb.getTime()) ? getKstYmdFromDate(fb) : '';
+    }
+
+    function ymdToUtcDayNumber(ymd) {
+      const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+    }
+
+    function getDayDiffFromTodayKst(rawDate) {
+      const dataYmd = extractYmdString(rawDate);
+      const todayYmd = getKstYmdFromDate(new Date());
+      const dataDay = ymdToUtcDayNumber(dataYmd);
+      const todayDay = ymdToUtcDayNumber(todayYmd);
+      if (dataDay === null || todayDay === null) return null;
+      return todayDay - dataDay;
     }
 
     function formatBaseDateLabel(updatedAt) {
-      if (!updatedAt) return '기준일 미상';
-      const str = String(updatedAt).trim();
-      const datePart = str.slice(0, 10);
-      return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : str;
+      const ymd = extractYmdString(updatedAt);
+      if (ymd) return ymd;
+      return updatedAt ? String(updatedAt).trim() : '기준일 미상';
     }
 
     function isSheetDateExpired(period, updatedAt) {
-      const d = parseUpdatedDate(updatedAt);
-      if (!d) return true;
+      const diffDays = getDayDiffFromTodayKst(updatedAt);
+      if (diffDays === null) return true;
       const maxDays = PERIOD_MAX_AGE_DAYS[period] || 1;
-      return (Date.now() - d.getTime()) >= maxDays * 24 * 60 * 60 * 1000;
+      return diffDays >= maxDays;
     }
 
     function isPrimarySource(sourceName) {
@@ -1825,13 +1860,13 @@
     }
 
     function getCachedRanking(period) {
-      const now = Date.now();
+      const todayYmd = getKstYmdFromDate(new Date());
       const mem = memoryCache.get(period);
       if (
         mem &&
         Array.isArray(mem.items) &&
         mem.items.length > 0 &&
-        now - mem.ts < CACHE_TTL_MS &&
+        mem.cachedKstYmd === todayYmd &&
         !isSheetDateExpired(period, mem.updatedAt) &&
         isPrimarySource(mem.sourceName)
       ) {
@@ -1846,7 +1881,7 @@
           parsed &&
           Array.isArray(parsed.items) &&
           parsed.items.length > 0 &&
-          now - parsed.ts < CACHE_TTL_MS &&
+          parsed.cachedKstYmd === todayYmd &&
           !isSheetDateExpired(period, parsed.updatedAt) &&
           isPrimarySource(parsed.sourceName)
         ) {
@@ -1874,7 +1909,12 @@
     }
 
     function setCachedRanking(period, items, sourceName, updatedAt) {
-      const payload = { items, sourceName, updatedAt: updatedAt || '', ts: Date.now() };
+      const payload = {
+        items,
+        sourceName,
+        updatedAt: updatedAt || '',
+        cachedKstYmd: getKstYmdFromDate(new Date())
+      };
       memoryCache.set(period, payload);
       try {
         sessionStorage.setItem(`${CACHE_KEY_PREFIX}${period}`, JSON.stringify(payload));
@@ -2407,7 +2447,13 @@
         if (notPrimaryOrExpired) {
           try {
             const retried = await requestRankingFromSheet(period, true);
-            if (retried && retried.ok && Array.isArray(retried.items) && retried.items.length > 0) {
+            if (
+              retried &&
+              retried.ok &&
+              isPrimarySource(retried.source) &&
+              Array.isArray(retried.items) &&
+              retried.items.length > 0
+            ) {
               data = retried;
             }
           } catch (_) {}
