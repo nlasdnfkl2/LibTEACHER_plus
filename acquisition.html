@@ -711,7 +711,7 @@
     const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
     const ACQ_DATA_KEY = 'acquisition';
     const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
-    const POP_CACHE_PREFIX = 'libteacher_acq_pop_v3_';
+    const POP_CACHE_PREFIX = 'libteacher_acq_pop_v4_';
     const POP_CACHE_TTL_MS = 60 * 60 * 1000;
     const bookLookupCache = new Map();
 
@@ -730,6 +730,10 @@
 
     let acqAuth = { mode: 'guest', canSave: false, token: '', user: null };
     let acqAuthTab = 'user';
+
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -1215,7 +1219,9 @@
       }
     }
 
-    // --- 도서관정보나루 + Google Books + Open Library 통합 서지/ISBN/가격 조회 ---
+    /* ==========================================================================
+       도서관정보나루 일괄 조회 + 완료 검증 + 자동 재시도 엔진
+       ========================================================================== */
     function isBlankField(val) {
       const s = String(val ?? '').trim();
       return !s || s === '-' || s === '0' || s === '정보원 미상' || s === '저자 정보 없음' || s === '출판사 정보 없음';
@@ -1247,8 +1253,9 @@
       const s = String(rawAuthor || '').trim();
       if (!s) return '';
       return s
-        .split(';')[0]
-        .replace(/\s*(지음|글|그림|옮김|편저|엮음|원작|감수)\s*$/g, '')
+        .split(/[;,]/)[0]
+        .replace(/\([^)]*\)/g, '')
+        .replace(/\s*(지음|글|그림|옮김|편저|엮음|원작|감수|지은이|옮긴이)\s*$/g, '')
         .trim();
     }
 
@@ -1266,14 +1273,41 @@
       return data.items;
     }
 
-    async function lookupBookMetaByQuery({ title = '', author = '', isbn = '' }) {
+    async function requestBatchResolveBooks(items) {
+      if (!Array.isArray(items) || items.length === 0) return {};
+      try {
+        const res = await postAcqApi('batchResolveBooks', {
+          items: items.map(it => ({
+            uid: String(it.uid),
+            isbn: it.isbn || '',
+            title: it.title || '',
+            author: isBlankField(it.author) ? '' : it.author,
+            publisher: isBlankField(it.publisher) ? '' : it.publisher
+          }))
+        });
+        if (!res || !res.ok || !Array.isArray(res.results)) return {};
+        const map = {};
+        res.results.forEach(r => {
+          if (r && r.uid !== undefined) {
+            map[String(r.uid)] = r;
+          }
+        });
+        return map;
+      } catch (_) {
+        return {};
+      }
+    }
+
+    async function lookupBookMetaByQuery({ title = '', author = '', isbn = '' }, forceFresh = false) {
       const cleanIsbn = normalizeIsbn(isbn);
       const rawTitle = String(title || '').trim();
       const baseTitle = rawTitle.split(/[:(\[－—]/)[0].trim();
       const cleanAuthor = cleanKoreanAuthor(author);
       const cacheKey = `${cleanIsbn}::${normalizeStr(baseTitle)}::${normalizeStr(cleanAuthor)}`;
       if (!cacheKey.replace(/:/g, '')) return null;
-      if (bookLookupCache.has(cacheKey)) return bookLookupCache.get(cacheKey);
+      if (!forceFresh && bookLookupCache.has(cacheKey)) {
+        return bookLookupCache.get(cacheKey);
+      }
 
       const result = {
         isbn: cleanIsbn,
@@ -1284,17 +1318,17 @@
         price: 0
       };
 
-      // 1단계: 도서관정보나루 API 조회 (한국 도서 ISBN-13·출판사·저자·KDC 핵심 출처)
+      // 1단계: 도서관정보나루 API 조회
       try {
         const d4lItems = await queryD4LSearchApi({
           isbn13: cleanIsbn,
-          title: baseTitle,
+          title: baseTitle || rawTitle,
           author: isBlankField(cleanAuthor) ? '' : cleanAuthor,
-          query: cleanIsbn || baseTitle
+          query: cleanIsbn || baseTitle || rawTitle
         });
 
         if (d4lItems.length > 0) {
-          const normTarget = normalizeStr(baseTitle);
+          const normTarget = normalizeStr(baseTitle || rawTitle);
           const bestD4L = d4lItems.find(it => {
             const itNorm = normalizeStr(it.title);
             return Boolean(it.isbn13) && (!normTarget || itNorm === normTarget || itNorm.includes(normTarget) || normTarget.includes(itNorm));
@@ -1310,13 +1344,13 @@
         }
       } catch (_) {}
 
-      // 2단계: Google Books 조회 (정가(KRW) 및 추가 서지 보완 — 1단계에서 찾은 ISBN 우선 활용)
+      // 2단계: Google Books 조회 (정가(KRW) 및 미확보 ISBN·서지 보완)
       try {
         const qParts = [];
         if (result.isbn) qParts.push(`isbn:${result.isbn}`);
         else if (baseTitle) qParts.push(`intitle:${baseTitle}`);
         if (!result.isbn && cleanAuthor && !isBlankField(cleanAuthor)) {
-          qParts.push(`inauthor:${cleanAuthor.split(',')[0].trim()}`);
+          qParts.push(`inauthor:${cleanAuthor}`);
         }
 
         if (qParts.length > 0) {
@@ -1362,7 +1396,7 @@
         try {
           const olQuery = result.isbn
             ? `isbn=${encodeURIComponent(result.isbn)}`
-            : `title=${encodeURIComponent(baseTitle)}&limit=3`;
+            : `title=${encodeURIComponent(baseTitle || rawTitle)}&limit=3`;
           const olRes = await fetch(`https://openlibrary.org/search.json?${olQuery}&fields=title,author_name,publisher,isbn`);
           if (olRes.ok) {
             const olJson = await olRes.json();
@@ -1384,8 +1418,154 @@
         } catch (_) {}
       }
 
-      bookLookupCache.set(cacheKey, result);
+      // ISBN이 정상 확보된 경우에만 캐시에 저장 (빈칸 결과 캐시 오염 방지)
+      if (result.isbn) {
+        bookLookupCache.set(cacheKey, result);
+      }
       return result;
+    }
+
+    /**
+     * 공통 검증 및 다회차 재시도 엔진
+     * - 1차 일괄 조회 후 모든 대상 도서의 ISBN 채움 여부를 검증
+     * - 누락된 도서가 있으면 검색어 정제(부제/저자 완화) 및 백오프 후 최대 MAX_PASSES까지 자동 재시도
+     */
+    async function verifyAndEnrichBookRows(targetItems, {
+      onRowUpdated = null,
+      onProgress = null,
+      isCancelled = () => false,
+      includePriceLookup = true,
+      maxPasses = 3
+    } = {}) {
+      if (!Array.isArray(targetItems) || targetItems.length === 0) {
+        return { total: 0, filledIsbnCount: 0, missingIsbnCount: 0, passesUsed: 0 };
+      }
+
+      const BATCH_SIZE = 12;
+      let passesUsed = 0;
+
+      for (let pass = 1; pass <= maxPasses; pass++) {
+        if (isCancelled()) break;
+
+        // 현재 회차에서 보완이 필요한 항목 선별 (1회차는 전체 대상, 2회차 이후는 ISBN 미채움 항목 집중)
+        const pending = pass === 1
+          ? targetItems.filter(it => isBlankField(it.isbn) || isBlankField(it.author) || isBlankField(it.publisher) || (includePriceLookup && !Number(it.price)))
+          : targetItems.filter(it => isBlankField(it.isbn));
+
+        if (pending.length === 0) break;
+        passesUsed = pass;
+
+        if (pass > 1) {
+          if (onProgress) {
+            onProgress({
+              phase: 'retrying',
+              pass,
+              maxPasses,
+              pendingCount: pending.length,
+              total: targetItems.length,
+              filledCount: targetItems.filter(it => !isBlankField(it.isbn)).length
+            });
+          }
+          await sleepMs(900 * (pass - 1));
+          if (isCancelled()) break;
+        }
+
+        for (let start = 0; start < pending.length; start += BATCH_SIZE) {
+          if (isCancelled()) break;
+          const chunk = pending.slice(start, start + BATCH_SIZE);
+
+          // 1) 서버 일괄 조회 (2회차 이상에서는 저자 조건을 비워 서명만으로 완화 검색)
+          const batchPayload = chunk.map(it => ({
+            uid: it.uid,
+            isbn: it.isbn || '',
+            title: pass >= 2 ? String(it.title || '').split(/[:(\[－—]/)[0].trim() : it.title,
+            author: pass >= 2 ? '' : (isBlankField(it.author) ? '' : it.author),
+            publisher: isBlankField(it.publisher) ? '' : it.publisher
+          }));
+
+          const batchMap = await requestBatchResolveBooks(batchPayload);
+          if (isCancelled()) break;
+
+          // 2) 배치 결과 적용 + 여전히 ISBN이 비었거나 정가 조회가 필요한 항목 개별 보완
+          await Promise.all(chunk.map(async (row) => {
+            if (isCancelled()) return;
+            let changed = false;
+            const hit = batchMap[String(row.uid)];
+
+            if (hit && hit.isbn13 && isBlankField(row.isbn)) {
+              row.isbn = normalizeIsbn(hit.isbn13);
+              changed = true;
+            }
+            if (hit && hit.author && isBlankField(row.author)) {
+              row.author = sanitizeCsvField(hit.author);
+              changed = true;
+            }
+            if (hit && hit.publisher && isBlankField(row.publisher)) {
+              row.publisher = sanitizeCsvField(hit.publisher);
+              changed = true;
+            }
+
+            // 배치로 ISBN을 못 찾았거나 정가(price)가 비어 있으면 Google Books / Open Library로 추가 보완
+            const stillNeedIsbn = isBlankField(row.isbn);
+            const stillNeedPrice = includePriceLookup && !(Number(row.price) > 0);
+
+            if (stillNeedIsbn || stillNeedPrice) {
+              const meta = await lookupBookMetaByQuery({
+                title: pass >= 2 ? String(row.title || '').split(/[:(\[－—]/)[0].trim() : row.title,
+                author: pass >= 2 || isBlankField(row.author) ? '' : row.author,
+                isbn: row.isbn || ''
+              }, pass >= 2);
+
+              if (meta) {
+                if (isBlankField(row.isbn) && meta.isbn) {
+                  row.isbn = meta.isbn;
+                  changed = true;
+                }
+                if (isBlankField(row.author) && meta.author) {
+                  row.author = meta.author;
+                  changed = true;
+                }
+                if (isBlankField(row.publisher) && meta.publisher) {
+                  row.publisher = meta.publisher;
+                  changed = true;
+                }
+                if (includePriceLookup && !(Number(row.price) > 0) && meta.price > 0) {
+                  row.price = meta.price;
+                  changed = true;
+                }
+              }
+            }
+
+            if (changed && typeof onRowUpdated === 'function') {
+              onRowUpdated(row);
+            }
+          }));
+
+          if (onProgress) {
+            onProgress({
+              phase: 'running',
+              pass,
+              maxPasses,
+              pendingCount: pending.length,
+              total: targetItems.length,
+              filledCount: targetItems.filter(it => !isBlankField(it.isbn)).length
+            });
+          }
+        }
+
+        // 회차 종료 후 전체 대상 검증: 모든 ISBN이 채워졌으면 즉시 루프 종료
+        const remainingMissing = targetItems.filter(it => isBlankField(it.isbn)).length;
+        if (remainingMissing === 0) break;
+      }
+
+      const filledIsbnCount = targetItems.filter(it => !isBlankField(it.isbn)).length;
+      const missingIsbnCount = targetItems.length - filledIsbnCount;
+      return {
+        total: targetItems.length,
+        filledIsbnCount,
+        missingIsbnCount,
+        passesUsed
+      };
     }
 
     async function autoFillMissingByTitle() {
@@ -1396,74 +1576,64 @@
         return;
       }
 
-      const targets = rows.filter(r =>
-        !isBlankField(r.title) &&
-        (isBlankField(r.isbn) || isBlankField(r.author) || isBlankField(r.publisher) || isBlankField(r.price))
-      );
+      const workItems = rows
+        .map((r, idx) => ({
+          uid: `wish_${idx}`,
+          idx,
+          isbn: r.isbn,
+          title: r.title,
+          author: r.author,
+          publisher: r.publisher,
+          price: Number(String(r.price || '').replace(/[^0-9]/g, '')) || 0
+        }))
+        .filter(it => !isBlankField(it.title) && (
+          isBlankField(it.isbn) || isBlankField(it.author) || isBlankField(it.publisher) || !it.price
+        ));
 
-      if (!targets.length) {
-        setFillStatus('빈칸(ISBN·저자·출판사·정가)이 있는 서명 항목이 없습니다.');
+      if (!workItems.length) {
+        setFillStatus('검증 완료: 빈칸(ISBN·저자·출판사·정가)이 있는 서명 항목이 없습니다.');
         return;
       }
 
       btn.disabled = true;
-      setFillStatus(`서명 기준으로 빈칸 ${targets.length}건 조회 중입니다...`);
+      setFillStatus(`1차 일괄 조회 시작 (대상 ${workItems.length}건)...`);
 
-      let updatedRowsCount = 0;
-      let filledFieldsCount = 0;
-
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i];
-        if (isBlankField(r.title)) continue;
-        const needIsbn = isBlankField(r.isbn);
-        const needAuthor = isBlankField(r.author);
-        const needPub = isBlankField(r.publisher);
-        const needPrice = isBlankField(r.price);
-        if (!needIsbn && !needAuthor && !needPub && !needPrice) continue;
-
-        setFillStatus(`서명으로 조회 중 (${i + 1}/${rows.length}): "${r.title}"...`);
-        const meta = await lookupBookMetaByQuery({
-          title: r.title,
-          author: needAuthor ? '' : r.author,
-          isbn: needIsbn ? '' : r.isbn
-        });
-
-        let rowChanged = false;
-        if (meta) {
-          if (needIsbn && meta.isbn) {
-            r.isbn = meta.isbn;
-            filledFieldsCount++;
-            rowChanged = true;
-          }
-          if (needAuthor && meta.author) {
-            r.author = meta.author;
-            filledFieldsCount++;
-            rowChanged = true;
-          }
-          if (needPub && meta.publisher) {
-            r.publisher = meta.publisher;
-            filledFieldsCount++;
-            rowChanged = true;
-          }
-          if (needPrice && meta.price > 0) {
-            r.price = String(meta.price);
-            filledFieldsCount++;
-            rowChanged = true;
+      const summary = await verifyAndEnrichBookRows(workItems, {
+        includePriceLookup: true,
+        maxPasses: 3,
+        onRowUpdated: (item) => {
+          const target = rows[item.idx];
+          if (!target) return;
+          if (item.isbn) target.isbn = item.isbn;
+          if (item.author) target.author = item.author;
+          if (item.publisher) target.publisher = item.publisher;
+          if (item.price > 0) target.price = String(item.price);
+          syncWishFromRows(rows);
+          if (manualEditMode) renderManualEditorByKind('wish');
+        },
+        onProgress: ({ phase, pass, maxPasses, total, filledCount }) => {
+          if (phase === 'retrying') {
+            setFillStatus(`검증 결과 미채움 ${total - filledCount}건 발견 → ${pass}/${maxPasses}차 자동 재시도 중... (${filledCount}/${total}건 완료)`);
+          } else {
+            setFillStatus(`${pass}차 서지·ISBN 조회 진행 중... (${filledCount}/${total}건 ISBN 확인)`);
           }
         }
-        if (rowChanged) updatedRowsCount++;
-      }
+      });
 
       syncWishFromRows(rows);
       if (manualEditMode) renderManualEditorByKind('wish');
       btn.disabled = false;
 
-      if (filledFieldsCount > 0) {
-        setFillStatus(`완료: ${updatedRowsCount}개 도서의 빈칸 ${filledFieldsCount}개를 자동으로 채웠습니다. (정가 미제공 도서는 수동 입력 가능)`);
-        if (reviewedList.length) analyzeBooks();
+      if (summary.missingIsbnCount === 0) {
+        setFillStatus(`검증 완료 (${summary.passesUsed}회차): 대상 ${summary.total}건 모두 ISBN·서지정보가 채워졌습니다.`);
       } else {
-        setFillStatus('외부 도서 정보원에서 추가 일치 항목을 찾지 못했습니다. 수동 편집 모드로 직접 입력해 보세요.', true);
+        setFillStatus(
+          `검증 완료 (${summary.passesUsed}회차 재시도): ${summary.filledIsbnCount}/${summary.total}건 ISBN 확인 · 미확인 ${summary.missingIsbnCount}건은 [목록 수동 편집 모드]에서 직접 입력해 주세요.`,
+          summary.filledIsbnCount === 0
+        );
       }
+
+      if (reviewedList.length) analyzeBooks();
     }
 
     function clearAllData() {
@@ -1675,7 +1845,6 @@
         const merged = [];
         const seenKeys = new Set();
 
-        // 1) 도서관정보나루 결과 우선 적재
         d4lRes.forEach((it, idx) => {
           const isbn = normalizeIsbn(it.isbn13 || '');
           const title = String(it.title || '').trim();
@@ -1700,7 +1869,6 @@
           });
         });
 
-        // 2) Google Books 결과 병합 (가격 보완 + 추가 결과)
         const gbItems = Array.isArray(gbRes && gbRes.items) ? gbRes.items : [];
         gbItems.forEach((item, idx) => {
           const vi = item.volumeInfo || {};
@@ -1750,7 +1918,6 @@
           metaEl.textContent = `"${query}"에 대한 검색 결과가 없습니다.`;
         } else {
           metaEl.textContent = `"${query}" 검색 결과 ${searchedBookRows.length}건 · 원하는 도서를 선택하거나 [개별 추가]를 누르세요.`;
-          // 상위 8건 중 가격/ISBN이 빈 항목 백그라운드 보완
           enrichSearchedTopRows(query);
         }
       } catch (err) {
@@ -1762,24 +1929,17 @@
     }
 
     async function enrichSearchedTopRows(expectedQuery) {
-      const targets = searchedBookRows.slice(0, 8).filter(r => !r.isbn || !r.price);
-      for (const row of targets) {
-        if (document.getElementById('bookSearchInput').value.trim() !== expectedQuery) return;
-        const meta = await lookupBookMetaByQuery({
-          title: row.title,
-          author: row.author !== '-' ? row.author : '',
-          isbn: row.isbn
-        });
-        if (meta) {
-          if (!row.isbn && meta.isbn) row.isbn = meta.isbn;
-          if (!row.price && meta.price > 0) row.price = meta.price;
-          if (isBlankField(row.publisher) && meta.publisher) row.publisher = meta.publisher;
+      const targets = searchedBookRows.slice(0, 12).filter(r => !r.isbn || !r.price);
+      if (!targets.length) return;
+      await verifyAndEnrichBookRows(targets, {
+        includePriceLookup: true,
+        maxPasses: 2,
+        isCancelled: () => document.getElementById('bookSearchInput').value.trim() !== expectedQuery,
+        onRowUpdated: (row) => {
           row.holding = checkHoldingStatus({ isbn: row.isbn, title: row.title }, buildCatalogSets());
+          renderBookSearchTable();
         }
-      }
-      if (document.getElementById('bookSearchInput').value.trim() === expectedQuery) {
-        renderBookSearchTable();
-      }
+      });
     }
 
     function renderBookSearchTable() {
@@ -1885,7 +2045,7 @@
     }
 
     /* ==========================================================================
-       최신 인기 도서 선택 모달 (버튼 없이 자동 ISBN·가격·서지 보완)
+       최신 인기 도서 선택 모달 (일괄 보완 + 완료 검증 + 실패 시 자동 재시도)
        ========================================================================== */
     function parsePublisherAndPrice(item) {
       const rawMeta = String(item.meta || '');
@@ -2046,74 +2206,46 @@
 
       renderPopularTable();
 
-      // 버튼 없이 자동으로 빈 ISBN·가격·출판사 보완 실행
       const runId = ++popEnrichRunId;
       autoEnrichPopularRows(runId);
     }
 
     async function autoEnrichPopularRows(runId) {
-      const targets = popularRows.filter(r => r.title && (!r.isbn || !r.price || isBlankField(r.publisher)));
       const dateStr = currentPopUpdatedAt ? currentPopUpdatedAt.slice(0, 10) : '기준일 미상';
-      if (!targets.length) return;
-
       const sets = buildCatalogSets();
-      const CONCURRENCY = 3;
-      let doneCount = 0;
-      let filledCount = 0;
 
-      for (let i = 0; i < targets.length; i += CONCURRENCY) {
-        if (runId !== popEnrichRunId) return;
-        const batch = targets.slice(i, i + CONCURRENCY);
-
-        await Promise.all(batch.map(async (row) => {
-          if (runId !== popEnrichRunId) return;
-          const info = await lookupBookMetaByQuery({
-            title: row.title,
-            author: row.author !== '-' ? row.author : '',
-            isbn: row.isbn
-          });
-          if (runId !== popEnrichRunId) return;
-
-          let changed = false;
-          if (info) {
-            if (!row.isbn && info.isbn) {
-              row.isbn = info.isbn;
-              filledCount++;
-              changed = true;
-            }
-            if (!row.price && info.price > 0) {
-              row.price = info.price;
-              filledCount++;
-              changed = true;
-            }
-            if (isBlankField(row.publisher) && info.publisher) {
-              row.publisher = info.publisher;
-              changed = true;
-            }
+      const summary = await verifyAndEnrichBookRows(popularRows, {
+        includePriceLookup: true,
+        maxPasses: 3,
+        isCancelled: () => runId !== popEnrichRunId,
+        onRowUpdated: (row) => {
+          const prevCode = row.holding.code;
+          row.holding = checkHoldingStatus({ isbn: row.isbn, title: row.title }, sets);
+          if (prevCode !== 'OWNED' && row.holding.code === 'OWNED') {
+            row.checked = false;
           }
-
-          doneCount++;
-          if (changed) {
-            const prevCode = row.holding.code;
-            row.holding = checkHoldingStatus({ isbn: row.isbn, title: row.title }, sets);
-            if (prevCode !== 'OWNED' && row.holding.code === 'OWNED') {
-              row.checked = false;
-            }
-            patchPopularRowDom(row);
+          patchPopularRowDom(row);
+          updatePopSelectedSummary();
+        },
+        onProgress: ({ phase, pass, maxPasses, total, filledCount }) => {
+          if (runId !== popEnrichRunId) return;
+          if (phase === 'retrying') {
+            document.getElementById('popModalMeta').textContent =
+              `기준일: ${dateStr} · ${currentPopSource} · 미채움 ${total - filledCount}건 ${pass}/${maxPasses}차 재시도 중... (${filledCount}/${total}건)`;
+          } else {
+            document.getElementById('popModalMeta').textContent =
+              `기준일: ${dateStr} · ${currentPopSource} · ${pass}차 ISBN·서지 일괄 검증 중 (${filledCount}/${total}건)...`;
           }
-        }));
-
-        if (runId !== popEnrichRunId) return;
-        document.getElementById('popModalMeta').textContent =
-          `기준일: ${dateStr} · 정보원: ${currentPopSource} · ISBN·서지정보 자동 조회 중 (${doneCount}/${targets.length})...`;
-        updatePopSelectedSummary();
-      }
+        }
+      });
 
       if (runId !== popEnrichRunId) return;
-      document.getElementById('popModalMeta').textContent =
-        `기준일: ${dateStr} · 정보원: ${currentPopSource} · 자동 조회 완료 (보완 ${filledCount}건)`;
 
-      // 보완된 ISBN·가격을 세션 캐시에 저장하여 재열람 시 즉시 표시
+      document.getElementById('popModalMeta').textContent =
+        summary.missingIsbnCount === 0
+          ? `기준일: ${dateStr} · 정보원: ${currentPopSource} · 검증 완료 (${summary.total}/${summary.total}건 ISBN 확보)`
+          : `기준일: ${dateStr} · 정보원: ${currentPopSource} · 검증 완료 (${summary.filledIsbnCount}/${summary.total}건 ISBN 확보, 미확인 ${summary.missingIsbnCount}건)`;
+
       setCachedPop(currentPopPeriod, {
         source: currentPopSource,
         updatedAt: currentPopUpdatedAt,
@@ -2239,37 +2371,22 @@
         return;
       }
 
-      const enriched = [];
-      for (const r of selected) {
-        let isbn = r.isbn || '';
-        let author = r.author || '-';
-        let publisher = r.publisher || '정보원 미상';
-        let price = Number(r.price) || 0;
-
-        // 아직 백그라운드 조회가 도달하지 않은 항목이 있다면 추가 직전에 즉시 조회
-        if (!isbn || isBlankField(author) || isBlankField(publisher) || !price) {
-          const info = await lookupBookMetaByQuery({
-            title: r.title,
-            author: isBlankField(author) ? '' : author,
-            isbn
-          });
-          if (info) {
-            if (!isbn && info.isbn) isbn = info.isbn;
-            if (isBlankField(author) && info.author) author = info.author;
-            if (isBlankField(publisher) && info.publisher) publisher = info.publisher;
-            if (!price && info.price > 0) price = info.price;
-          }
-        }
-
-        enriched.push({
-          isbn,
-          title: r.title,
-          author,
-          publisher,
-          price,
-          requester: `인기도서(${currentPopPeriod})`
+      const missingInSelected = selected.filter(r => isBlankField(r.isbn) || isBlankField(r.author) || isBlankField(r.publisher) || !Number(r.price));
+      if (missingInSelected.length > 0) {
+        await verifyAndEnrichBookRows(missingInSelected, {
+          includePriceLookup: true,
+          maxPasses: 2
         });
       }
+
+      const enriched = selected.map(r => ({
+        isbn: r.isbn || '',
+        title: r.title,
+        author: r.author || '-',
+        publisher: r.publisher || '정보원 미상',
+        price: Number(r.price) || 0,
+        requester: `인기도서(${currentPopPeriod})`
+      }));
 
       appendBooksToWishList(enriched);
       closePopularModal();
