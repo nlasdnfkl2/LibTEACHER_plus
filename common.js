@@ -39,10 +39,18 @@
 
   function setupPointerEffects() {
     const prefersFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
-    if (prefersFinePointer) {
-      document.body.classList.add('lib-common-ready');
+    if (!prefersFinePointer) {
+      // 터치 환경에서는 배경 그리드만 보장하고 커서 애니메이션 루프는 생략
+      if (!document.querySelector('.lib-grid-bg')) {
+        const gridBg = document.createElement('div');
+        gridBg.className = 'lib-grid-bg';
+        gridBg.setAttribute('aria-hidden', 'true');
+        document.body.prepend(gridBg);
+      }
+      return;
     }
 
+    document.body.classList.add('lib-common-ready');
     const { cursor, ring } = ensureCursorAndEffects();
     let targetX = window.innerWidth / 2;
     let targetY = window.innerHeight / 2;
@@ -96,12 +104,18 @@
 
     document.addEventListener('pointerout', (e) => {
       if (e.target && e.target.closest(hoverSelector)) {
+        if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(hoverSelector)) {
+          return;
+        }
         document.body.classList.remove('is-hovering');
       }
     });
 
+    const clearClicking = () => document.body.classList.remove('is-clicking');
     window.addEventListener('pointerdown', () => document.body.classList.add('is-clicking'));
-    window.addEventListener('pointerup', () => document.body.classList.remove('is-clicking'));
+    window.addEventListener('pointerup', clearClicking);
+    window.addEventListener('pointercancel', clearClicking);
+    window.addEventListener('blur', clearClicking);
   }
 
   if (document.readyState === 'loading') {
@@ -152,8 +166,11 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const target = e.target;
+    const tag = (target && target.tagName) ? target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+    if (!e.key || e.key.length !== 1) return;
+
     keyBuffer = (keyBuffer + e.key.toLowerCase()).slice(-6);
     if (keyBuffer.endsWith('frog')) {
       keyBuffer = '';
@@ -214,31 +231,32 @@
       return out.slice(data.length);
     }
 
+    // [version, totalCw, ecCwPerBlock, blocks, alignmentCoords]
     const SPECS = [
       null,
-      [1, 26, 7, 1],
-      [2, 44, 10, 1],
-      [3, 70, 15, 1],
-      [4, 100, 20, 1],
-      [5, 134, 26, 1],
-      [6, 172, 18, 2],
-      [7, 196, 20, 2],
-      [8, 242, 24, 2],
-      [9, 292, 30, 2],
-      [10, 346, 18, 4]
+      [1, 26, 7, 1, []],
+      [2, 44, 10, 1, [6, 18]],
+      [3, 70, 15, 1, [6, 22]],
+      [4, 100, 20, 1, [6, 26]],
+      [5, 134, 26, 1, [6, 30]],
+      [6, 172, 18, 2, [6, 34]],
+      [7, 196, 20, 2, [6, 22, 38]],
+      [8, 242, 24, 2, [6, 24, 42]],
+      [9, 292, 30, 2, [6, 26, 46]],
+      [10, 346, 18, 4, [6, 28, 50]]
     ];
 
     function buildMatrix(text) {
       const utf8 = new TextEncoder().encode(text);
       let chosen = null;
       for (let v = 1; v < SPECS.length; v++) {
-        const [, totalCw, ecCw, blocks] = SPECS[v];
+        const [, totalCw, ecCw, blocks, alignCoords] = SPECS[v];
         const dataCw = totalCw - ecCw * blocks;
         const bitCap = dataCw * 8;
         const countBits = v <= 9 ? 8 : 16;
         const neededBits = 4 + countBits + utf8.length * 8;
         if (neededBits <= bitCap) {
-          chosen = { v, totalCw, ecCw, blocks, dataCw, countBits };
+          chosen = { v, totalCw, ecCw, blocks, dataCw, countBits, alignCoords };
           break;
         }
       }
@@ -312,6 +330,33 @@
       placeFinder(0, 0);
       placeFinder(0, size - 7);
       placeFinder(size - 7, 0);
+
+      // 버전 2 이상 필수 5x5 얼라인먼트 패턴 배치
+      const coords = chosen.alignCoords;
+      if (coords.length > 0) {
+        const lastIdx = coords.length - 1;
+        for (let rIdx = 0; rIdx <= lastIdx; rIdx++) {
+          for (let cIdx = 0; cIdx <= lastIdx; cIdx++) {
+            const isFinderCorner =
+              (rIdx === 0 && cIdx === 0) ||
+              (rIdx === 0 && cIdx === lastIdx) ||
+              (rIdx === lastIdx && cIdx === 0);
+            if (isFinderCorner) continue;
+
+            const cr = coords[rIdx];
+            const cc = coords[cIdx];
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                const rr = cr + dr;
+                const cc2 = cc + dc;
+                const isDark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                grid[rr][cc2] = isDark ? 1 : -1;
+                reserved[rr][cc2] = 1;
+              }
+            }
+          }
+        }
+      }
 
       for (let i = 8; i < size - 8; i++) {
         const val = i % 2 === 0 ? 1 : -1;
@@ -522,6 +567,21 @@
         text-align: center;
         word-break: break-all;
       }
+      .lib-qr-copy-btn {
+        width: 100%;
+        padding: 7px 10px;
+        background: #ffe666;
+        color: #111111;
+        border: 2px solid #111111;
+        box-shadow: 3px 3px 0 #111111;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 900;
+        cursor: pointer;
+      }
+      .lib-qr-copy-btn:hover {
+        background: #7ce7ff;
+      }
       @media print {
         .lib-qr-share-btn, .lib-qr-backdrop { display: none !important; }
       }
@@ -579,7 +639,6 @@
 
   function setupTopQrShare() {
     injectStyles();
-
     if (document.getElementById('libCommonQrShareBtn')) return;
 
     const btn = document.createElement('button');
@@ -634,8 +693,28 @@
     const urlBox = document.createElement('div');
     urlBox.className = 'lib-qr-url';
 
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'lib-qr-copy-btn';
+    copyBtn.textContent = '현재 페이지 주소 복사';
+
+    copyBtn.addEventListener('click', async () => {
+      const currentUrl = window.location.href;
+      try {
+        await navigator.clipboard.writeText(currentUrl);
+        if (typeof window.showLibNotice === 'function') {
+          window.showLibNotice('현재 페이지 주소가 복사되었습니다.', 'ok');
+        }
+      } catch (_) {
+        if (typeof window.showLibNotice === 'function') {
+          window.showLibNotice('주소 복사에 실패했습니다. 상단 주소창에서 직접 복사해 주세요.', 'warn');
+        }
+      }
+    });
+
     body.appendChild(canvasBox);
     body.appendChild(urlBox);
+    body.appendChild(copyBtn);
 
     card.appendChild(head);
     card.appendChild(body);
@@ -680,7 +759,7 @@
 })();
 
 
-/* 테마 맞춤형 셀렉트 목록 팝업 제어 */
+/* 테마 맞춤형 셀렉트 목록 팝업 제어 (동적 추가 및 옵션 변경 자동 동기화 포함) */
 (function initCustomSelectMenus() {
   if (window.__libCustomSelectInitialized) return;
   window.__libCustomSelectInitialized = true;
@@ -797,6 +876,12 @@
 
     syncFromSelect();
 
+    // 외부 JS에서 select.innerHTML 등으로 옵션을 동적 재구성할 때 자동 동기화
+    const optionObserver = new MutationObserver(() => {
+      syncFromSelect();
+    });
+    optionObserver.observe(selectEl, { childList: true, subtree: true, attributes: true });
+
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       if (activeWrap === wrap) {
@@ -816,14 +901,31 @@
     selectEl.addEventListener('change', syncFromSelect);
   }
 
-  function enhanceAllSelects() {
-    document.querySelectorAll('select').forEach(enhanceSelect);
+  function enhanceAllSelects(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.tagName && root.tagName.toLowerCase() === 'select') {
+      enhanceSelect(root);
+      return;
+    }
+    root.querySelectorAll('select').forEach(enhanceSelect);
+  }
+
+  function startDomSelectObserver() {
+    enhanceAllSelects(document);
+    const bodyObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node.nodeType === 1) enhanceAllSelects(node);
+        }
+      }
+    });
+    bodyObserver.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', enhanceAllSelects);
+    document.addEventListener('DOMContentLoaded', startDomSelectObserver);
   } else {
-    enhanceAllSelects();
+    startDomSelectObserver();
   }
 
   document.addEventListener('click', (e) => {
@@ -873,6 +975,10 @@
 
   window.showLibNotice = function showLibNotice(message, type = 'warn', duration = 3400) {
     const container = getContainer();
+    while (container.children.length >= 4) {
+      container.removeChild(container.firstChild);
+    }
+
     const toast = document.createElement('div');
     toast.className = 'lib-toast' + (type ? ` is-${type}` : '');
     toast.setAttribute('role', 'status');
@@ -909,6 +1015,7 @@
   const API_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
   const AUTH_STORAGE_KEY = 'libteacher_auth_session_v1';
   const LOCAL_BACKUP_PREFIX = 'libteacher_local_data_v1_';
+  const MAX_SHEET_CELL_CHARS = 48000;
 
   function getSession() {
     if (window.LibTeacherAuth && typeof window.LibTeacherAuth.getSession === 'function') {
@@ -1000,6 +1107,15 @@
         code: 'GUEST_READ_ONLY',
         error: '공용 모드에서는 데이터를 저장할 수 없습니다. 개인 계정으로 로그인해 주세요.'
       };
+    }
+
+    const serializedLength = JSON.stringify(data === undefined ? null : data).length;
+    if (serializedLength > MAX_SHEET_CELL_CHARS) {
+      const msg = `저장 용량(${serializedLength.toLocaleString()}자)이 구글 시트 셀 한도(48,000자)를 초과했습니다. 일부 항목이나 이미지를 줄여 주세요.`;
+      if (!silent && typeof window.showLibNotice === 'function') {
+        window.showLibNotice(msg, 'err', 4500);
+      }
+      return { ok: false, code: 'CELL_LIMIT_EXCEEDED', error: msg };
     }
 
     try {
