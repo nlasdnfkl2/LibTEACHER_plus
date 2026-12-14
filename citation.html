@@ -120,6 +120,10 @@
       color: var(--black);
     }
 
+    .source-tag.kdc {
+      background: #fff7cc;
+    }
+
     .hero-title {
       font-size: clamp(1.5rem, 3vw, 2.1rem);
       font-weight: 900;
@@ -279,6 +283,13 @@
       font-weight: 700;
     }
 
+    .candidate-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
     .cite-result-box {
       background: var(--bg-subtle);
       border: var(--border);
@@ -365,20 +376,20 @@
 
   <section class="hero-header anim-pop">
     <div class="hero-badge-row">
-      <span class="brutal-badge sky">교보문고 · 알라딘 · Google · Apple · Crossref 통합 조회</span>
+      <span class="brutal-badge sky">도서관정보나루 국가 서지 DB · Crossref 학술 조회</span>
       <span class="brutal-badge green">한국문헌정보학회지 · APA · MLA</span>
       <span class="brutal-badge">목록 저장 · DB 동기화</span>
     </div>
     <h1 class="hero-title">수업·탐구용 자동 출처 생성기</h1>
     <p class="hero-desc">
-      단행본, 학술논문, 웹자료의 서지 정보를 다중 서점·학술 DB에서 중복 없이 통합 조회해 수업 배포용 참고문헌과 본문 내 인용을 생성·저장합니다.
+      단행본은 도서관정보나루 공공도서관 서지 데이터에서, 학술논문은 Crossref에서 조회해 수업 배포용 참고문헌과 본문 내 인용을 생성·저장합니다.
     </p>
   </section>
 
   <section class="brutal-card anim-pop-delay">
     <div class="card-header">
       <h2 class="card-title">1. 자료 유형 선택 및 서지 정보 자동 조회</h2>
-      <span class="brutal-badge sky">다중 사이트 중복 제거 지원</span>
+      <span class="brutal-badge sky">도서관정보나루 API 연동</span>
     </div>
 
     <div class="grid-2" style="margin-bottom: 16px;">
@@ -403,7 +414,7 @@
     <label class="field-label" for="cite-query" id="cite-query-label">도서명, 저자 또는 ISBN 입력</label>
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
       <input type="text" id="cite-query" placeholder="예: 학교도서관 운영 또는 9788976781857" style="flex: 1; min-width: 240px;" />
-      <button type="button" class="btn btn-yellow btn-shine" id="btn-search-meta">메타데이터 통합 조회</button>
+      <button type="button" class="btn btn-yellow btn-shine" id="btn-search-meta">도서관정보나루 조회</button>
     </div>
 
     <div id="cite-notice" class="cite-notice"></div>
@@ -495,9 +506,12 @@
 <script>
   const BIB_STORAGE_KEY = 'lib_teacher_bib_v1';
   const CITATIONS_DATA_KEY = 'citations_v1';
+  const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
+
   const citeType = document.getElementById('cite-type');
   const citeStyle = document.getElementById('cite-style');
   const citeQuery = document.getElementById('cite-query');
+  const btnSearchMeta = document.getElementById('btn-search-meta');
   const metaTitleInput = document.getElementById('meta-title');
   const metaAuthorInput = document.getElementById('meta-author');
   const citeNotice = document.getElementById('cite-notice');
@@ -606,46 +620,45 @@
 
     if (t === 'book') {
       qLabel.textContent = '도서명, 저자 또는 ISBN 입력';
-      citeQuery.placeholder = '예: 제 인생에 답이 없어요, 선바 또는 97889...';
+      citeQuery.placeholder = '예: 학교도서관 운영 또는 9788976781857';
+      btnSearchMeta.textContent = '도서관정보나루 조회';
       pLabel.textContent = '출판사';
       dLabel.textContent = '발행지 (선택)';
     } else if (t === 'journal') {
       qLabel.textContent = 'DOI 번호 또는 논문 제목 입력';
       citeQuery.placeholder = '예: 10.4275/KSLIS.2024.58.1.005';
+      btnSearchMeta.textContent = 'Crossref 논문 조회';
       pLabel.textContent = '학술지명';
       dLabel.textContent = '권(호), 페이지';
     } else {
       qLabel.textContent = '웹페이지 또는 온라인 기사 URL 입력';
       citeQuery.placeholder = '예: https://www.moe.go.kr/...';
+      btnSearchMeta.textContent = '웹 URL 정보 추출';
       pLabel.textContent = '웹사이트 / 언론사명';
       dLabel.textContent = '인용(접속)일자';
     }
     updateCitationPreview();
   });
 
-  document.getElementById('btn-search-meta').addEventListener('click', () => searchMetadata());
+  btnSearchMeta.addEventListener('click', () => searchMetadata());
   citeQuery.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
       searchMetadata(citeQuery.value.trim());
     }
   });
-  metaTitleInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const combined = [metaTitleInput.value.trim(), metaAuthorInput.value.trim()].filter(Boolean).join(' ');
-      if (combined) citeQuery.value = combined;
-      searchMetadata(combined);
-    }
-  });
-  metaAuthorInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const combined = [metaTitleInput.value.trim(), metaAuthorInput.value.trim()].filter(Boolean).join(' ');
-      if (combined) citeQuery.value = combined;
-      searchMetadata(combined);
-    }
-  });
+
+  function searchFromMetaFields(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const titleVal = metaTitleInput.value.trim();
+    const authorVal = metaAuthorInput.value.trim();
+    const combined = [titleVal, authorVal].filter(Boolean).join(' ');
+    if (combined) citeQuery.value = combined;
+    searchMetadata(combined, { title: titleVal, author: authorVal });
+  }
+  metaTitleInput.addEventListener('keydown', searchFromMetaFields);
+  metaAuthorInput.addEventListener('keydown', searchFromMetaFields);
 
   function normalizeText(str) {
     return String(str || '')
@@ -667,6 +680,7 @@
       .split(/[,;/|]/)
       .map(part =>
         part
+          .replace(/^(지은이|엮은이|옮긴이|그림|글|감수|저자|편저자)\s*:\s*/g, '')
           .replace(/\((지은이|엮은이|옮긴이|그림|글|감수|저|역)\)/g, '')
           .replace(/\s*(지음|엮음|옮김|그림|감수|공저|공역|편저|저|역)\s*$/g, '')
           .trim()
@@ -676,13 +690,16 @@
   }
 
   function getBookDedupeKey(rec) {
+    if (rec.isbn13) {
+      return { isbnKey: String(rec.isbn13).replace(/[^0-9]/g, ''), titleKey: '', firstAuthor: '' };
+    }
     const baseTitle = String(rec.title || '')
       .split(/[:(\[－—]/)[0]
       .trim();
     const titleKey = compactText(baseTitle || rec.title);
     const cleanedAuthor = cleanAuthorName(rec.author);
     const firstAuthor = compactText(cleanedAuthor.split(',')[0] || '');
-    return { titleKey, firstAuthor };
+    return { isbnKey: '', titleKey, firstAuthor };
   }
 
   function hasKorean(str) {
@@ -700,17 +717,22 @@
         author: cleanAuthorName(raw.author),
         year: String(raw.year || '').replace(/[^0-9]/g, '').slice(0, 4),
         publisher: String(raw.publisher || '').replace(/\s+/g, ' ').trim(),
+        isbn13: String(raw.isbn13 || '').replace(/[^0-9Xx]/g, ''),
+        kdc: String(raw.kdc || '').trim(),
+        kdcName: String(raw.kdcName || '').trim(),
+        loanCount: Number(raw.loanCount) || 0,
         detail: String(raw.detail || '').trim(),
         url: String(raw.url || '').trim(),
-        sources: Array.isArray(raw.sources) ? [...raw.sources] : (raw.source ? [raw.source] : [])
+        sources: Array.isArray(raw.sources) ? [...raw.sources] : (raw.source ? [raw.source] : ['도서관정보나루'])
       };
 
-      const { titleKey, firstAuthor } = getBookDedupeKey(item);
-      if (!titleKey) return;
+      const { isbnKey, titleKey, firstAuthor } = getBookDedupeKey(item);
+      if (!isbnKey && !titleKey) return;
 
       const existing = merged.find(m => {
         const mKey = getBookDedupeKey(m);
-        if (mKey.titleKey !== titleKey) return false;
+        if (isbnKey && mKey.isbnKey) return isbnKey === mKey.isbnKey;
+        if (!titleKey || mKey.titleKey !== titleKey) return false;
         if (mKey.firstAuthor && firstAuthor) {
           return mKey.firstAuthor === firstAuthor ||
                  mKey.firstAuthor.includes(firstAuthor) ||
@@ -726,18 +748,11 @@
           if (src && !existing.sources.includes(src)) existing.sources.push(src);
         });
         if (!existing.author && item.author) existing.author = item.author;
-        else if (item.author && hasKorean(item.author) && !hasKorean(existing.author)) existing.author = item.author;
-
         if (!existing.year && item.year) existing.year = item.year;
-
         if (!existing.publisher && item.publisher) existing.publisher = item.publisher;
-        else if (item.publisher && hasKorean(item.publisher) && !hasKorean(existing.publisher)) existing.publisher = item.publisher;
-
-        if (!existing.detail && item.detail) existing.detail = item.detail;
+        if (!existing.isbn13 && item.isbn13) existing.isbn13 = item.isbn13;
+        if (!existing.kdc && item.kdc) existing.kdc = item.kdc;
         if (!existing.url && item.url) existing.url = item.url;
-        if (item.url && /kyobobook\.co\.kr|aladin\.co\.kr/.test(item.url)) {
-          existing.url = item.url;
-        }
       }
     });
 
@@ -755,6 +770,11 @@
   }
 
   function computeSimilarityScore(queryStr, rec) {
+    const cleanQueryDigits = String(queryStr || '').replace(/[^0-9Xx]/g, '');
+    if (rec.isbn13 && cleanQueryDigits.length >= 10 && rec.isbn13.includes(cleanQueryDigits.slice(0, 12))) {
+      return 99;
+    }
+
     const qNorm = normalizeText(queryStr);
     const qComp = compactText(queryStr);
     if (!qComp) return 0;
@@ -817,10 +837,10 @@
     const enc = encodeURIComponent(queryStr);
     return `
       <div class="ext-search-links" aria-label="외부 서지 직접 확인">
+        <a class="ext-link-chip" href="https://data4library.kr/search?searchType=all&searchKeyword=${enc}" target="_blank" rel="noopener noreferrer">도서관정보나루 ↗</a>
+        <a class="ext-link-chip" href="https://www.nl.go.kr/NL/contents/search.do?srchTarget=total&pageNum=1&pageSize=10&kwd=${enc}" target="_blank" rel="noopener noreferrer">국립중앙도서관 ↗</a>
         <a class="ext-link-chip" href="https://search.kyobobook.co.kr/web/search?vPstrKeyWord=${enc}" target="_blank" rel="noopener noreferrer">교보문고 ↗</a>
         <a class="ext-link-chip" href="https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord=${enc}" target="_blank" rel="noopener noreferrer">알라딘 ↗</a>
-        <a class="ext-link-chip" href="https://www.nl.go.kr/NL/contents/search.do?srchTarget=total&pageNum=1&pageSize=10&kwd=${enc}" target="_blank" rel="noopener noreferrer">국립중앙도서관 ↗</a>
-        <a class="ext-link-chip" href="https://www.yes24.com/Product/Search?domain=BOOK&query=${enc}" target="_blank" rel="noopener noreferrer">YES24 ↗</a>
       </div>
     `;
   }
@@ -836,7 +856,7 @@
 
     candidateBox.innerHTML = `
       <div class="candidate-head">
-        <div style="font-size:0.84rem; font-weight:900;">중복 제거 통합 검색 결과 ${rankedList.length}건 — 클릭 시 입력란에 반영됩니다:</div>
+        <div style="font-size:0.84rem; font-weight:900;">서지 조회 결과 ${rankedList.length}건 — 클릭 시 입력란에 반영됩니다:</div>
         ${extLinksHtml}
       </div>
     `;
@@ -844,9 +864,18 @@
     rankedList.forEach((entry, idx) => {
       const rec = entry.item;
       const score = entry.score;
-      const sourcesHtml = (rec.sources || [])
+      const sourcesHtml = (rec.sources || ['도서관정보나루'])
         .map(s => `<span class="source-tag">${esc(s)}</span>`)
         .join(' ');
+      const kdcHtml = rec.kdc
+        ? `<span class="source-tag kdc">KDC ${esc(rec.kdc)}</span>`
+        : '';
+      const subParts = [
+        `저자: ${rec.author || '저자 미상'}`,
+        `출판/매체: ${rec.publisher || '미상'}`
+      ];
+      if (rec.isbn13) subParts.push(`ISBN: ${rec.isbn13}`);
+      if (rec.loanCount > 0) subParts.push(`대출 ${rec.loanCount.toLocaleString()}건`);
 
       const row = document.createElement('div');
       row.className = 'candidate-item';
@@ -855,14 +884,18 @@
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="brutal-badge ${idx === 0 ? 'green' : ''}" style="padding:2px 7px; font-size:0.74rem;">#${idx + 1} · 유사도 ${score}%</span>
             ${sourcesHtml}
+            ${kdcHtml}
             <span>${esc(rec.title || '제목 미상')}</span>
             <span style="color:var(--ink-muted);">(${esc(rec.year || '연도 미상')})</span>
           </div>
           <div style="font-size:0.78rem; color:var(--ink-muted); margin-top:3px;">
-            저자: ${esc(rec.author || '저자 미상')} · 출판/매체: ${esc(rec.publisher || '미상')}
+            ${esc(subParts.join(' · '))}
           </div>
         </div>
-        <button type="button" class="btn btn-yellow btn-sm btn-shine">이 자료 선택</button>
+        <div class="candidate-actions">
+          ${rec.url ? `<a class="ext-link-chip" href="${esc(rec.url)}" target="_blank" rel="noopener noreferrer" style="padding:6px 9px;">상세 ↗</a>` : ''}
+          <button type="button" class="btn btn-yellow btn-sm btn-shine">이 자료 선택</button>
+        </div>
       `;
       row.querySelector('button').addEventListener('click', () => {
         applyCandidateRecord(rec);
@@ -872,7 +905,7 @@
     });
   }
 
-  async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -882,182 +915,39 @@
     }
   }
 
-  async function fetchViaCorsProxy(targetUrl) {
-    const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`;
-    const res = await fetchWithTimeout(proxyUrl, {}, 4800);
-    if (!res.ok) throw new Error('Proxy failed');
-    const data = await res.json();
-    return data.contents || '';
-  }
+  async function fetchData4LibraryBooks(queryStr, extra = {}) {
+    const payload = {
+      action: 'searchBooksD4L',
+      query: queryStr,
+      title: extra.title || '',
+      author: extra.author || '',
+      isbn13: extra.isbn13 || ''
+    };
 
-  async function fetchKyoboBooks(queryStr) {
-    const target = `https://search.kyobobook.co.kr/web/search?vPstrKeyWord=${encodeURIComponent(queryStr)}`;
-    const html = await fetchViaCorsProxy(target);
-    if (!html) return [];
-
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const items = [];
-    doc.querySelectorAll('.prod_item').forEach(el => {
-      const titleEl = el.querySelector('.prod_name, [id^="cmdtName_"]');
-      const authorEl = el.querySelector('.prod_author');
-      const pubEl = el.querySelector('.prod_publish a, .prod_publish');
-      const dateEl = el.querySelector('.prod_publish .date, .date');
-      const linkEl = el.querySelector('a.prod_info, a.prod_link');
-
-      const title = titleEl ? titleEl.textContent.trim() : '';
-      if (!title) return;
-
-      const rawPub = pubEl ? pubEl.textContent.replace(/\s+/g, ' ').trim() : '';
-      const rawDate = dateEl ? dateEl.textContent.trim() : rawPub;
-      const yearMatch = rawDate.match(/(19|20)\d{2}/);
-      const publisher = rawPub
-        .replace(rawDate, '')
-        .replace(/[·|]/g, '')
-        .trim();
-
-      let href = linkEl ? linkEl.getAttribute('href') : '';
-      if (href && href.startsWith('/')) href = `https://product.kyobobook.co.kr${href}`;
-
-      items.push({
-        source: '교보문고',
-        author: authorEl ? authorEl.textContent.replace(/\s+/g, ' ').trim() : '',
-        year: yearMatch ? yearMatch[0] : '',
-        title,
-        publisher,
-        detail: '',
-        url: href || ''
-      });
-    });
-    return items.slice(0, 8);
-  }
-
-  async function fetchAladinBooks(queryStr) {
-    const target = `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord=${encodeURIComponent(queryStr)}`;
-    const html = await fetchViaCorsProxy(target);
-    if (!html) return [];
-
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const items = [];
-    doc.querySelectorAll('.ss_book_box').forEach(box => {
-      const titleLink = box.querySelector('a.bo3');
-      const title = titleLink ? titleLink.textContent.trim() : '';
-      if (!title) return;
-
-      let author = '';
-      let publisher = '';
-      let year = '';
-
-      const listLis = Array.from(box.querySelectorAll('.ss_book_list ul li'));
-      const metaLi = listLis.find(li => li.textContent.includes('|') && /(지은이|엮은이|옮긴이|년|월)/.test(li.textContent));
-      if (metaLi) {
-        const parts = metaLi.textContent.split('|').map(s => s.trim());
-        if (parts.length >= 1) author = parts[0];
-        if (parts.length >= 2) publisher = parts[1];
-        const ym = metaLi.textContent.match(/(19|20)\d{2}/);
-        if (ym) year = ym[0];
-      }
-
-      let href = titleLink.getAttribute('href') || '';
-      if (href && href.startsWith('/')) href = `https://www.aladin.co.kr${href}`;
-
-      items.push({
-        source: '알라딘',
-        author,
-        year,
-        title,
-        publisher,
-        detail: '',
-        url: href
-      });
-    });
-    return items.slice(0, 8);
-  }
-
-  async function fetchGoogleBooks(queryStr) {
-    const isbn = queryStr.replace(/[^0-9Xx]/g, '');
-    const results = [];
-    const urls = [];
-
-    if (isbn.length === 10 || isbn.length === 13) {
-      urls.push(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=6`);
+    let data = null;
+    try {
+      const res = await fetchWithTimeout(APPS_SCRIPT_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }, 9000);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    } catch (_) {
+      const qs = new URLSearchParams(payload).toString();
+      const resGet = await fetchWithTimeout(`${APPS_SCRIPT_API_URL}?${qs}`, {}, 9000);
+      if (!resGet.ok) throw new Error(`HTTP ${resGet.status}`);
+      data = await resGet.json();
     }
-    urls.push(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(queryStr)}&langRestrict=ko&maxResults=10&printType=books`);
-    urls.push(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(queryStr)}&maxResults=8&printType=books`);
 
-    await Promise.allSettled(urls.map(async u => {
-      const res = await fetchWithTimeout(u, {}, 4200);
-      if (!res.ok) return;
-      const json = await res.json();
-      (json.items || []).forEach(it => {
-        const info = it.volumeInfo || {};
-        if (!info.title) return;
-        results.push({
-          source: 'Google Books',
-          author: (info.authors || []).join(', '),
-          year: (info.publishedDate || '').slice(0, 4),
-          title: info.title || '',
-          publisher: info.publisher || '',
-          detail: '',
-          url: info.infoLink || ''
-        });
-      });
-    }));
+    if (!data || !data.ok) {
+      throw new Error((data && data.error) || '도서관정보나루 조회 응답 오류');
+    }
 
-    return results;
+    return deduplicateBooks(Array.isArray(data.items) ? data.items : []);
   }
 
-  async function fetchAppleBooksKR(queryStr) {
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(queryStr)}&media=ebook&country=kr&limit=10`;
-    const res = await fetchWithTimeout(url, {}, 4000);
-    if (!res.ok) return [];
-    const json = await res.json();
-    return (json.results || []).map(it => ({
-      source: 'Apple Books',
-      author: it.artistName || '',
-      year: (it.releaseDate || '').slice(0, 4),
-      title: it.trackName || '',
-      publisher: '',
-      detail: '',
-      url: it.trackViewUrl || ''
-    })).filter(r => r.title);
-  }
-
-  async function fetchOpenLibraryBooks(queryStr) {
-    const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(queryStr)}&limit=6`;
-    const res = await fetchWithTimeout(url, {}, 4000);
-    if (!res.ok) return [];
-    const json = await res.json();
-    return (json.docs || []).map(doc => ({
-      source: 'Open Library',
-      author: (doc.author_name || []).join(', '),
-      year: doc.first_publish_year ? String(doc.first_publish_year) : '',
-      title: doc.title || '',
-      publisher: Array.isArray(doc.publisher) ? doc.publisher[0] : (doc.publisher || ''),
-      detail: '',
-      url: doc.key ? `https://openlibrary.org${doc.key}` : ''
-    })).filter(r => r.title);
-  }
-
-  async function fetchBookCandidates(queryStr) {
-    const settled = await Promise.allSettled([
-      fetchKyoboBooks(queryStr),
-      fetchAladinBooks(queryStr),
-      fetchGoogleBooks(queryStr),
-      fetchAppleBooksKR(queryStr),
-      fetchOpenLibraryBooks(queryStr)
-    ]);
-
-    const combined = [];
-    settled.forEach(res => {
-      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-        combined.push(...res.value);
-      }
-    });
-
-    return deduplicateBooks(combined);
-  }
-
-  async function searchMetadata(overrideQuery) {
+  async function searchMetadata(overrideQuery, extraParams = {}) {
     const t = citeType.value;
     const q = (typeof overrideQuery === 'string' ? overrideQuery : citeQuery.value).trim();
     candidateBox.style.display = 'none';
@@ -1074,9 +964,10 @@
     }
 
     if (t === 'book') {
-      notifyCite(`「${q}」 도서를 교보문고·알라딘·Google Books·Apple Books 등에서 통합 조회하고 중복을 제거하는 중입니다...`);
+      notifyCite(`「${q}」 도서를 도서관정보나루 공공도서관 서지 DB에서 조회하는 중입니다...`);
+      btnSearchMeta.disabled = true;
       try {
-        const dedupedCandidates = await fetchBookCandidates(q);
+        const dedupedCandidates = await fetchData4LibraryBooks(q, extraParams);
         if (dedupedCandidates.length) {
           const ranked = dedupedCandidates
             .map(item => ({ item, score: computeSimilarityScore(q, item) }))
@@ -1085,25 +976,33 @@
 
           renderCandidates(ranked, q);
           applyCandidateRecord(ranked[0].item);
-          notifyCite(`중복 제거 후 ${ranked.length}건의 도서를 찾았습니다. 1순위 결과를 자동 반영했으며, 다른 판본은 목록에서 선택할 수 있습니다.`);
+          notifyCite(`도서관정보나루에서 ${ranked.length}건의 도서를 찾았습니다. 1순위 결과를 자동 반영했으며, 다른 판본은 목록에서 선택할 수 있습니다.`);
         } else {
           candidateBox.style.display = 'block';
           candidateBox.innerHTML = `
             <div class="candidate-head">
-              <div style="font-size:0.84rem; font-weight:900;">자동 조회 결과가 없습니다. 아래 서점·도서관에서 직접 확인 후 입력해 주세요:</div>
+              <div style="font-size:0.84rem; font-weight:900;">도서관정보나루 검색 결과가 없습니다. 아래 링크에서 직접 확인 후 입력해 주세요:</div>
               ${renderExternalSearchLinks(q)}
             </div>
           `;
-          notifyCite('검색 결과가 없습니다. 외부 서지 링크를 확인하거나 아래 입력칸에 직접 기재해 주십시오.');
+          notifyCite('도서관정보나루에 일치하는 도서가 없습니다. 검색어를 줄여 다시 조회하거나 아래 입력칸에 직접 기재해 주십시오.');
         }
-      } catch {
-        notifyCite('서지 조회 중 네트워크 오류가 발생했습니다. 아래 입력칸에 수동으로 기재하십시오.');
+      } catch (err) {
+        const msg = err && err.message ? err.message : '';
+        if (msg.includes('지원하지 않는 action')) {
+          notifyCite('Apps Script 백엔드에 searchBooksD4L 함수 반영이 필요합니다. 스크립트 저장 후 [배포 > 새 배포]를 실행해 주세요.');
+        } else {
+          notifyCite(`도서관정보나루 조회 중 오류가 발생했습니다${msg ? ` (${msg})` : ''}. 아래 입력칸에 수동으로 기재하십시오.`);
+        }
+      } finally {
+        btnSearchMeta.disabled = false;
       }
       return;
     }
 
     if (t === 'journal') {
       notifyCite(`「${q}」 학술논문 서지 정보를 Crossref에서 조회하는 중입니다...`);
+      btnSearchMeta.disabled = true;
       try {
         const isDoi = /^10\.\d{4,9}\/[-._;()/:A-Z0-9]+$/i.test(q);
         const url = isDoi
@@ -1148,6 +1047,8 @@
         }
       } catch {
         notifyCite('DOI/논문 조회에 실패했습니다. 아래 입력칸에 수동으로 기재하십시오.');
+      } finally {
+        btnSearchMeta.disabled = false;
       }
     }
   }
