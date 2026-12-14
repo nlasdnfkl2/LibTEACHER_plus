@@ -6,6 +6,8 @@
   <title>서가·청구기호 라벨 생성기 // LibTEACHER+</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="common.css">
+  <!-- Excel(.xlsx, .xls) 파싱용 SheetJS -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -57,9 +59,11 @@
       transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
     }
     .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--black); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: 2px 2px 0 var(--black); }
     .btn.primary { background: var(--yellow); }
     .btn.cyan { background: var(--cyan); }
     .btn.green { background: var(--green); }
+    .btn.dark { background: var(--black); color: #ffffff; }
     .btn.sm { padding: 5px 9px; font-size: 0.78rem; box-shadow: 2px 2px 0 var(--black); }
 
     .panel {
@@ -83,9 +87,37 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
     }
     .mode-tab.active {
       background: var(--yellow);
+    }
+
+    /* 컬러 / 흑백 토글 그룹 */
+    .color-toggle-group {
+      display: inline-flex;
+      border: 2px solid var(--black);
+      box-shadow: 2px 2px 0 var(--black);
+      overflow: hidden;
+    }
+    .color-toggle-btn {
+      border: none;
+      border-right: 2px solid var(--black);
+      background: #fff;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      color: var(--black);
+    }
+    .color-toggle-btn:last-child { border-right: none; }
+    .color-toggle-btn.active-color {
+      background: var(--cyan);
+    }
+    .color-toggle-btn.active-bw {
+      background: var(--black);
+      color: #ffffff;
     }
 
     .kdc-presets {
@@ -135,6 +167,117 @@
       border-top: 2px dashed #bbb;
     }
     .batch-box.show { display: block; }
+
+    /* 장서 목록 불러오기 & 선택 영역 */
+    .catalog-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .catalog-actions-left, .catalog-actions-right {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .catalog-filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 10px;
+      background: #f8f6f0;
+      border: 2px solid var(--black);
+    }
+    .catalog-options-bar {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chk-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--black);
+      cursor: pointer;
+    }
+    .catalog-table-wrap {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 2px solid var(--black);
+      background: #fff;
+    }
+    .catalog-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .catalog-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--black);
+      color: #fff;
+      text-align: left;
+      padding: 8px 10px;
+      font-weight: 800;
+      z-index: 2;
+    }
+    .catalog-table tbody tr {
+      border-bottom: 1.5px solid #ddd;
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .catalog-table tbody tr:hover {
+      background: #f4f1ea;
+    }
+    .catalog-table tbody tr.selected-row {
+      background: #fff9c4;
+    }
+    .catalog-table td {
+      padding: 7px 10px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    .call-pill {
+      display: inline-block;
+      font-family: "D2Coding", monospace;
+      font-weight: 900;
+      font-size: 0.8rem;
+      padding: 2px 7px;
+      border: 1.5px solid var(--black);
+      background: #fff;
+    }
+    .catalog-footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 2px dashed #bbb;
+    }
+    .status-pill {
+      font-size: 0.8rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border: 2px solid var(--black);
+      background: var(--bg);
+    }
 
     .sheet-meta-bar {
       display: flex;
@@ -237,6 +380,20 @@
       padding: 2px 4px;
     }
 
+    /* 흑백(B&W) 인쇄 모드 스타일 */
+    .print-sheet.bw-mode .sign-code {
+      background: #ffffff !important;
+      color: #111111 !important;
+    }
+    .print-sheet.bw-mode .spine-band {
+      background: #ffffff !important;
+      height: 10px;
+    }
+    .print-sheet.bw-mode .spine-foot {
+      color: #111111;
+      border-top-color: #111111;
+    }
+
     /* 카드 우측 상단 미니 조작 버튼 */
     .card-actions {
       position: absolute;
@@ -268,6 +425,10 @@
     }
 
     @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
       .no-print, .card-actions { display: none !important; }
       body { padding: 0; background: #fff; max-width: none; }
       .print-sheet { gap: 10px; }
@@ -292,12 +453,19 @@
     </div>
   </header>
 
+  <!-- 1. 출력 유형 및 배열·색상 설정 -->
   <section class="panel no-print">
     <div class="panel-head">
-      <h2>출력 유형 및 배열 설정</h2>
+      <h2>출력 유형 및 배열·색상 설정</h2>
       <div class="mode-tabs">
         <button type="button" class="btn sm mode-tab active" id="tabShelf" onclick="setLabelMode('shelf')">서가 안내판 (대형)</button>
         <button type="button" class="btn sm mode-tab" id="tabSpine" onclick="setLabelMode('spine')">도서 등라벨 (청구기호)</button>
+
+        <div class="color-toggle-group" role="group" aria-label="출력 색상 모드">
+          <button type="button" class="color-toggle-btn active-color" id="btnColorMode" onclick="setColorMode('color')">컬러</button>
+          <button type="button" class="color-toggle-btn" id="btnBwMode" onclick="setColorMode('bw')">흑백 (B&amp;W)</button>
+        </div>
+
         <select id="colSelect" onchange="updateGridCols()" title="가로 열 수">
           <option value="cols-2">가로 2열 (서가 안내판 기본)</option>
           <option value="cols-1">가로 1열 (와이드 서가 안내판)</option>
@@ -324,7 +492,7 @@
     </div>
 
     <div id="spineControls" style="display:none;">
-      <p style="font-size:0.82rem; font-weight:700; color:#444; margin-bottom:10px;">도서 등라벨 3단 구성 입력 (별치기호 / 분류기호 / 저자·권차기호)</p>
+      <p style="font-size:0.82rem; font-weight:700; color:#444; margin-bottom:10px;">도서 등라벨 3단 구성 직접 입력 (별치기호 / 분류기호 / 저자·권차기호)</p>
       <div class="custom-row">
         <input type="text" id="spineLoc" placeholder="별치기호 (예: R, 신간, 공란가능)" style="width:180px;">
         <input type="text" id="spineClass" placeholder="분류기호 (예: 813.7)" style="width:150px;">
@@ -349,8 +517,99 @@
     </div>
   </section>
 
+  <!-- 2. 장서 목록 불러오기 / 업로드 및 선택 도서 자동 생성 -->
+  <section class="panel no-print">
+    <div class="panel-head">
+      <h2>장서 목록 불러오기 · 도서 선택 후 등라벨 자동 생성</h2>
+      <span class="status-pill" id="catalogStatus">장서 0권 로드됨</span>
+    </div>
+
+    <div class="catalog-toolbar">
+      <div class="catalog-actions-left">
+        <input type="file" id="catalogFileInput" accept=".csv,.xlsx,.xls,.tsv,.txt,.json" style="display:none;" onchange="handleCatalogFileUpload(event)">
+        <button type="button" class="btn primary" onclick="document.getElementById('catalogFileInput').click()">장서 파일 업로드 (Excel · CSV · JSON)</button>
+        <button type="button" class="btn cyan" onclick="loadSavedCatalogFromBrowser()">저장된 장서 불러오기</button>
+        <button type="button" class="btn" onclick="loadSampleCatalog()">샘플 장서(12권) 불러오기</button>
+      </div>
+      <div class="catalog-actions-right">
+        <button type="button" class="btn sm" onclick="clearCatalog()">목록 비우기</button>
+      </div>
+    </div>
+
+    <div class="catalog-options-bar">
+      <label class="chk-label">
+        <input type="checkbox" id="optKdcAutoColor" checked>
+        <span>KDC 주류별 상단 띠 자동 색상 (컬러 모드 시)</span>
+      </label>
+      <div style="display:inline-flex; align-items:center; gap:6px;">
+        <span>하단 표기 기준:</span>
+        <select id="optSpineFooterMode" style="padding:4px 8px; font-size:0.8rem;">
+          <option value="accession">등록번호 자동 표기 (예: EM0001024)</option>
+          <option value="library">도서관명 표기 (상단 하단표기 입력값)</option>
+          <option value="title">도서명 축약 표기</option>
+          <option value="none">하단 표기 없음</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="catalog-filter-bar">
+      <input type="text" id="catalogSearch" placeholder="서명, 저자, 청구기호, 등록번호 검색..." style="flex:1; min-width:210px;" oninput="renderCatalogTable()">
+      <select id="catalogKdcFilter" onchange="renderCatalogTable()">
+        <option value="ALL">전체 분류 (000~900)</option>
+        <option value="0">000 총류</option>
+        <option value="1">100 철학</option>
+        <option value="2">200 종교</option>
+        <option value="3">300 사회과학</option>
+        <option value="4">400 자연과학</option>
+        <option value="5">500 기술과학</option>
+        <option value="6">600 예술</option>
+        <option value="7">700 언어</option>
+        <option value="8">800 문학</option>
+        <option value="9">900 역사</option>
+        <option value="ETC">별치·기타</option>
+      </select>
+      <button type="button" class="btn sm" onclick="toggleSelectAllFiltered(true)">검색결과 전체 선택</button>
+      <button type="button" class="btn sm" onclick="toggleSelectAllFiltered(false)">선택 해제</button>
+    </div>
+
+    <div class="catalog-table-wrap">
+      <table class="catalog-table">
+        <thead>
+          <tr>
+            <th style="width:38px; text-align:center;">
+              <input type="checkbox" id="masterCheckbox" onchange="toggleSelectAllFiltered(this.checked)" title="현재 필터 목록 전체 선택/해제">
+            </th>
+            <th style="width:115px;">등록번호</th>
+            <th style="width:185px;">청구기호 (별치/분류/저자)</th>
+            <th>서명</th>
+            <th style="width:200px;">저자 · 출판사</th>
+          </tr>
+        </thead>
+        <tbody id="catalogTableBody">
+          <tr>
+            <td colspan="5" style="text-align:center; padding:26px; color:#555;">
+              DLS 장서목록 엑셀(.xlsx/.xls)·CSV 파일을 업로드하거나 [샘플 장서 불러오기]를 눌러 도서를 선택하세요.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="catalog-footer-bar">
+      <span id="selectedBookCount" style="font-size:0.85rem; font-weight:900;">선택된 도서: 0권</span>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn green" id="btnAppendSelected" onclick="generateLabelsFromSelected(false)" disabled>
+          + 선택 도서 등라벨 추가 생성
+        </button>
+        <button type="button" class="btn primary" id="btnReplaceSelected" onclick="generateLabelsFromSelected(true)" disabled>
+          선택 도서만으로 인쇄판 새로 생성
+        </button>
+      </div>
+    </div>
+  </section>
+
   <div class="sheet-meta-bar no-print">
-    <span id="countBadge">총 0개 라벨 조판됨</span>
+    <span id="countBadge">총 0개 라벨 조판됨 (컬러 모드)</span>
     <span>인쇄 설정 팁: 여백 '최소' 또는 '없음', '배경 그래픽' 체크 시 색상이 그대로 출력됩니다.</span>
   </div>
 
@@ -359,6 +618,7 @@
   <script src="common.js"></script>
   <script>
     const STORAGE_KEY = 'libteacher_label_maker_v1';
+    const CATALOG_CACHE_KEY = 'libteacher_catalog_cache_v1';
 
     const kdcDefaults = [
       { code: '000', title: '총류', sub: '백과사전 · 도서관학 · 컴퓨터 · 신문', color: '#e2e8f0' },
@@ -375,7 +635,21 @@
       { code: '신간', title: '이달의 신착도서', sub: '새로 들어온 추천·희망도서 코너', color: '#9bf685' }
     ];
 
+    const kdcColorMap = {
+      '0': '#e2e8f0',
+      '1': '#ffd6e0',
+      '2': '#ffedd5',
+      '3': '#fef08a',
+      '4': '#bbf7d0',
+      '5': '#bae6fd',
+      '6': '#ddd6fe',
+      '7': '#fbcfe8',
+      '8': '#fde68a',
+      '9': '#fed7aa'
+    };
+
     let labelMode = 'shelf'; // 'shelf' | 'spine'
+    let colorMode = 'color'; // 'color' | 'bw'
     let activeSigns = [
       { ...kdcDefaults[3] },
       { ...kdcDefaults[4] },
@@ -383,6 +657,10 @@
       { ...kdcDefaults[9] }
     ];
 
+    let catalogBooks = [];
+    let selectedBookIds = new Set();
+
+    // 프리셋 버튼 렌더링
     const presetContainer = document.getElementById('presetContainer');
     kdcDefaults.forEach(item => {
       const btn = document.createElement('button');
@@ -427,10 +705,23 @@
       renderSheet();
     }
 
+    function setColorMode(mode) {
+      colorMode = mode === 'bw' ? 'bw' : 'color';
+      document.getElementById('btnColorMode').className =
+        `color-toggle-btn ${colorMode === 'color' ? 'active-color' : ''}`;
+      document.getElementById('btnBwMode').className =
+        `color-toggle-btn ${colorMode === 'bw' ? 'active-bw' : ''}`;
+
+      updateGridCols();
+      saveState();
+      renderSheet();
+    }
+
     function updateGridCols() {
       const sheet = document.getElementById('printSheet');
       const colClass = document.getElementById('colSelect').value;
-      sheet.className = `print-sheet ${colClass}`;
+      const bwClass = colorMode === 'bw' ? 'bw-mode' : '';
+      sheet.className = `print-sheet ${colClass} ${bwClass}`.trim();
       saveState();
     }
 
@@ -566,6 +857,464 @@
       renderSheet();
     }
 
+    /* =========================================================
+       장서 목록 불러오기 / 업로드 / 파싱 / 선택 자동 생성 로직
+       ========================================================= */
+
+    function parseCallNumberParts(rawCall, explicitParts = {}) {
+      let loc = String(explicitParts.loc || '').trim();
+      let classNo = String(explicitParts.classNo || '').trim();
+      let authorNo = String(explicitParts.authorNo || '').trim();
+      const vol = String(explicitParts.vol || '').trim();
+      const copy = String(explicitParts.copy || '').trim();
+
+      // 별도 컬럼이 이미 있는 경우 조합
+      if (classNo || authorNo) {
+        const tail = [authorNo, vol, copy].filter(Boolean).join(' ');
+        return {
+          loc,
+          code: classNo || '-',
+          title: tail
+        };
+      }
+
+      // 통합 청구기호 문자열 파싱 (예: "R 813.7-한12작-c.2", "813.7 손66아", "아동 813.8-김45동")
+      const cleaned = String(rawCall || '').trim();
+      if (!cleaned) {
+        return { loc: '', code: '-', title: '' };
+      }
+
+      const tokens = cleaned
+        .split(/[\s\-/]+/)
+        .map(t => t.trim())
+        .filter(Boolean);
+
+      const classIdx = tokens.findIndex(t => /^\d{3}(?:\.\d+)?$/.test(t));
+      if (classIdx !== -1) {
+        loc = tokens.slice(0, classIdx).join(' ');
+        classNo = tokens[classIdx];
+        authorNo = tokens.slice(classIdx + 1).join(' ');
+        return { loc, code: classNo, title: authorNo };
+      }
+
+      if (tokens.length >= 3) {
+        return { loc: tokens[0], code: tokens[1], title: tokens.slice(2).join(' ') };
+      } else if (tokens.length === 2) {
+        return { loc: '', code: tokens[0], title: tokens[1] };
+      }
+      return { loc: '', code: tokens[0], title: '' };
+    }
+
+    function getKdcBandColor(classNo, loc) {
+      const upperLoc = String(loc || '').toUpperCase();
+      if (upperLoc === 'R' || upperLoc === '참고' || upperLoc === '참고도서') return '#fca5a5';
+      if (upperLoc === '신간') return '#9bf685';
+      const firstDigit = String(classNo || '').trim().charAt(0);
+      return kdcColorMap[firstDigit] || document.getElementById('spineColor').value || '#fde68a';
+    }
+
+    function normalizeRecord(row, idx) {
+      // 키 이름 공백 제거 후 소문자 매핑
+      const map = {};
+      Object.keys(row || {}).forEach(k => {
+        const normKey = String(k).replace(/\s+/g, '').toLowerCase();
+        map[normKey] = row[k];
+      });
+
+      const pick = (candidates) => {
+        for (const c of candidates) {
+          if (map[c] !== undefined && map[c] !== null && String(map[c]).trim() !== '') {
+            return String(map[c]).trim();
+          }
+        }
+        return '';
+      };
+
+      const accession = pick(['등록번호', '자료등록번호', '등록no', 'accno', 'accession', 'accessionno', '번호', 'id']) || `BK-${String(idx + 1).padStart(4, '0')}`;
+      const title = pick(['서명', '도서명', '제목', '자료명', '책제목', '표제', 'title', 'booktitle']);
+      const author = pick(['저자', '저자명', '지은이', '저작자', 'author', 'authors']);
+      const publisher = pick(['출판사', '발행처', '출판처', '발행자', 'publisher']);
+      const rawCall = pick(['청구기호', 'callno', 'callnumber', 'call_number']);
+      const loc = pick(['별치기호', '별치', '배가위치', 'loc', 'location']);
+      const classNo = pick(['분류기호', '분류번호', 'kdc', 'class', 'classno', 'class_no']);
+      const authorNo = pick(['저자기호', '도서기호', 'authorcode', 'authorno', 'author_no']);
+      const vol = pick(['권차기호', '권차', '권호', 'vol', 'volume']);
+      const copy = pick(['복본기호', '복본', 'copy', 'copyno']);
+
+      if (!title && !rawCall && !classNo) return null;
+
+      const parsed = parseCallNumberParts(rawCall, { loc, classNo, authorNo, vol, copy });
+      const displayCall = [parsed.loc, parsed.code, parsed.title].filter(Boolean).join(' / ');
+
+      return {
+        uid: `${accession}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        accession,
+        title: title || '(서명 미상)',
+        author,
+        publisher,
+        loc: parsed.loc,
+        code: parsed.code,
+        authorCode: parsed.title,
+        displayCall
+      };
+    }
+
+    function applyNormalizedCatalog(records, sourceLabel) {
+      const normalized = records
+        .map((r, i) => normalizeRecord(r, i))
+        .filter(Boolean);
+
+      if (!normalized.length) {
+        alert('인식할 수 있는 도서 데이터(서명, 청구기호 또는 분류기호)를 찾지 못했습니다.');
+        return;
+      }
+
+      catalogBooks = normalized;
+      selectedBookIds = new Set();
+      document.getElementById('catalogStatus').textContent = `${sourceLabel} · 총 ${catalogBooks.length}권`;
+
+      try {
+        localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(catalogBooks));
+      } catch (e) {
+        // 스토리지 용량 초과 시 무시
+      }
+
+      renderCatalogTable();
+    }
+
+    function parseDelimitedText(text) {
+      const clean = text.replace(/^\uFEFF/, '');
+      const firstLine = clean.split(/\r?\n/)[0] || '';
+      const delimiter = firstLine.includes('\t') ? '\t' : ',';
+
+      const rows = [];
+      let current = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        const next = clean[i + 1];
+
+        if (ch === '"') {
+          if (inQuotes && next === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
+          current.push(field.trim());
+          field = '';
+        } else if ((ch === '\n' || (ch === '\r' && next === '\n')) && !inQuotes) {
+          if (ch === '\r') i++;
+          current.push(field.trim());
+          if (current.some(cell => cell !== '')) rows.push(current);
+          current = [];
+          field = '';
+        } else {
+          field += ch;
+        }
+      }
+      if (field.length > 0 || current.length > 0) {
+        current.push(field.trim());
+        if (current.some(cell => cell !== '')) rows.push(current);
+      }
+
+      if (rows.length < 2) return [];
+      const headers = rows[0];
+      return rows.slice(1).map(cols => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h || `col_${idx}`] = cols[idx] || '';
+        });
+        return obj;
+      });
+    }
+
+    function handleCatalogFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if (ext === 'xlsx' || ext === 'xls') {
+        if (typeof XLSX === 'undefined') {
+          alert('Excel 파서를 불러오지 못했습니다. CSV 또는 JSON 파일로 업로드해 주세요.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+            applyNormalizedCatalog(jsonRows, `파일: ${file.name}`);
+          } catch (err) {
+            alert('Excel 파일을 읽는 중 오류가 발생했습니다.');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const buffer = e.target.result;
+            let text = new TextDecoder('utf-8').decode(buffer);
+            // 한글 Windows CSV(EUC-KR/CP949) 자동 감지 및 재디코딩
+            if (text.includes('\uFFFD')) {
+              text = new TextDecoder('euc-kr').decode(buffer);
+            }
+
+            if (ext === 'json') {
+              const parsed = JSON.parse(text);
+              const arr = Array.isArray(parsed) ? parsed : (parsed.books || parsed.items || parsed.data || []);
+              applyNormalizedCatalog(arr, `파일: ${file.name}`);
+            } else {
+              const rows = parseDelimitedText(text);
+              applyNormalizedCatalog(rows, `파일: ${file.name}`);
+            }
+          } catch (err) {
+            alert('파일 형식을 해석하는 중 오류가 발생했습니다.');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      event.target.value = '';
+    }
+
+    function loadSavedCatalogFromBrowser() {
+      // 1) LibTEACHER+ 다른 페이지에서 저장한 장서 키 탐색
+      const candidateKeys = [
+        'libteacher_books',
+        'libteacher_catalog',
+        'libteacher_collection',
+        'libteacher_holdings',
+        CATALOG_CACHE_KEY
+      ];
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('libteacher_') && k !== STORAGE_KEY && !candidateKeys.includes(k)) {
+          candidateKeys.unshift(k);
+        }
+      }
+
+      for (const key of candidateKeys) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.books) ? parsed.books : null);
+          if (list && list.length > 0) {
+            // 이미 정규화된 객체인지 원본 객체인지 판별
+            if (list[0].uid && list[0].displayCall) {
+              catalogBooks = list;
+              selectedBookIds = new Set();
+              document.getElementById('catalogStatus').textContent = `브라우저 장서 · 총 ${catalogBooks.length}권`;
+              renderCatalogTable();
+              return;
+            } else {
+              applyNormalizedCatalog(list, '브라우저 장서');
+              return;
+            }
+          }
+        } catch (err) {
+          // 다음 키 탐색
+        }
+      }
+
+      alert('브라우저에 저장된 장서 목록이 없습니다. Excel/CSV 파일을 업로드하거나 [샘플 장서 불러오기]를 이용해 주세요.');
+    }
+
+    function loadSampleCatalog() {
+      const sampleRows = [
+        { 등록번호: 'EM0001001', 청구기호: '004.73-김54인', 서명: '인공지능과 미래 도서관', 저자: '김민수 지음', 출판사: '한빛아카데미' },
+        { 등록번호: 'EM0001002', 청구기호: '189-정32마', 서명: '청소년을 위한 심리학 수업', 저자: '정유진 지음', 출판사: '창비' },
+        { 등록번호: 'EM0001003', 청구기호: '320.4-유74경', 서명: '세상을 읽는 10대 경제학', 저자: '유성훈 지음', 출판사: '위즈덤하우스' },
+        { 등록번호: 'EM0001004', 청구기호: '370.1-박21교', 서명: '배움의 발견과 학교의 미래', 저자: '박서연 지음', 출판사: '민음사' },
+        { 등록번호: 'EM0001005', 청구기호: '404-정73물-c.2', 서명: '물리의 정석: 고전역학 편', 저자: '레너드 서스킨드 지음', 출판사: '사이언스북스' },
+        { 등록번호: 'EM0001006', 청구기호: '472.1-최88생', 서명: '우리 곁의 작은 생태계 이야기', 저자: '최현우 지음', 출판사: '동아시아' },
+        { 등록번호: 'EM0001007', 청구기호: '539.9-이45기', 서명: '기후위기 시대의 에너지 전환', 저자: '이지은 지음', 출판사: '갈마바람' },
+        { 등록번호: 'EM0001008', 청구기호: '650.8-강19디', 서명: '사서교사를 위한 디자인 씽킹', 저자: '강도윤 지음', 출판사: '안그라픽스' },
+        { 등록번호: 'EM0001009', 청구기호: '710.7-윤63우', 서명: '우리말 어휘의 깊이와 결', 저자: '윤하늘 지음', 출판사: '문학동네' },
+        { 등록번호: 'EM0001010', 청구기호: '813.7-한12작', 서명: '작별하지 않는다', 저자: '한강 지음', 출판사: '문학동네' },
+        { 등록번호: 'EM0001011', 청구기호: '911.05-송52조', 서명: '조선의 기록문화와 규장각', 저자: '송지훈 지음', 출판사: '돌베개' },
+        { 등록번호: 'EM0001012', 청구기호: 'R 031-두49두-v.1', 서명: '한국민족문화대백과사전 1', 저자: '한국학중앙연구원 편', 출판사: '웅진' }
+      ];
+      applyNormalizedCatalog(sampleRows, '샘플 장서');
+    }
+
+    function clearCatalog() {
+      catalogBooks = [];
+      selectedBookIds = new Set();
+      document.getElementById('catalogStatus').textContent = '장서 0권 로드됨';
+      try {
+        localStorage.removeItem(CATALOG_CACHE_KEY);
+      } catch (e) {}
+      renderCatalogTable();
+    }
+
+    function getFilteredCatalogBooks() {
+      const keyword = document.getElementById('catalogSearch').value.trim().toLowerCase();
+      const kdcFilter = document.getElementById('catalogKdcFilter').value;
+
+      return catalogBooks.filter(book => {
+        const firstDigit = String(book.code || '').trim().charAt(0);
+        if (kdcFilter !== 'ALL') {
+          if (kdcFilter === 'ETC') {
+            if (/^[0-9]$/.test(firstDigit)) return false;
+          } else if (firstDigit !== kdcFilter) {
+            return false;
+          }
+        }
+
+        if (!keyword) return true;
+        const hay = `${book.accession} ${book.displayCall} ${book.title} ${book.author} ${book.publisher}`.toLowerCase();
+        return hay.includes(keyword);
+      });
+    }
+
+    function renderCatalogTable() {
+      const tbody = document.getElementById('catalogTableBody');
+      const filtered = getFilteredCatalogBooks();
+
+      if (!catalogBooks.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding:26px; color:#555;">
+              DLS 장서목록 엑셀(.xlsx/.xls)·CSV 파일을 업로드하거나 [샘플 장서 불러오기]를 눌러 도서를 선택하세요.
+            </td>
+          </tr>`;
+        updateSelectedUI();
+        return;
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding:22px; color:#555;">
+              검색 또는 KDC 분류 조건에 일치하는 도서가 없습니다.
+            </td>
+          </tr>`;
+        updateSelectedUI();
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(book => {
+        const checked = selectedBookIds.has(book.uid);
+        const callParts = [
+          book.loc ? `[${escapeHtml(book.loc)}]` : '',
+          escapeHtml(book.code),
+          escapeHtml(book.authorCode)
+        ].filter(Boolean).join(' ');
+
+        const subMeta = [book.author, book.publisher].filter(Boolean).map(escapeHtml).join(' · ');
+
+        return `
+          <tr class="${checked ? 'selected-row' : ''}" onclick="toggleBookSelection('${book.uid}')">
+            <td style="text-align:center;" onclick="event.stopPropagation();">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBookSelection('${book.uid}', this.checked)">
+            </td>
+            <td style="font-family:'D2Coding',monospace;">${escapeHtml(book.accession)}</td>
+            <td><span class="call-pill">${callParts}</span></td>
+            <td>${escapeHtml(book.title)}</td>
+            <td style="color:#444; font-size:0.78rem;">${subMeta || '-'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      updateSelectedUI();
+    }
+
+    function toggleBookSelection(uid, forceState) {
+      if (typeof forceState === 'boolean') {
+        if (forceState) selectedBookIds.add(uid);
+        else selectedBookIds.delete(uid);
+      } else {
+        if (selectedBookIds.has(uid)) selectedBookIds.delete(uid);
+        else selectedBookIds.add(uid);
+      }
+      renderCatalogTable();
+    }
+
+    function toggleSelectAllFiltered(selectAll) {
+      const filtered = getFilteredCatalogBooks();
+      filtered.forEach(book => {
+        if (selectAll) selectedBookIds.add(book.uid);
+        else selectedBookIds.delete(book.uid);
+      });
+      renderCatalogTable();
+    }
+
+    function updateSelectedUI() {
+      const count = selectedBookIds.size;
+      document.getElementById('selectedBookCount').textContent = `선택된 도서: ${count}권`;
+      document.getElementById('btnAppendSelected').disabled = count === 0;
+      document.getElementById('btnReplaceSelected').disabled = count === 0;
+
+      const filtered = getFilteredCatalogBooks();
+      const master = document.getElementById('masterCheckbox');
+      if (!filtered.length) {
+        master.checked = false;
+        master.indeterminate = false;
+      } else {
+        const selectedInFilter = filtered.filter(b => selectedBookIds.has(b.uid)).length;
+        master.checked = selectedInFilter === filtered.length;
+        master.indeterminate = selectedInFilter > 0 && selectedInFilter < filtered.length;
+      }
+    }
+
+    function generateLabelsFromSelected(replaceExisting) {
+      const chosenBooks = catalogBooks.filter(b => selectedBookIds.has(b.uid));
+      if (!chosenBooks.length) {
+        alert('먼저 목록에서 등라벨을 생성할 도서를 선택해 주세요.');
+        return;
+      }
+
+      const useKdcAutoColor = document.getElementById('optKdcAutoColor').checked;
+      const footerMode = document.getElementById('optSpineFooterMode').value;
+      const defaultColor = document.getElementById('spineColor').value;
+      const defaultLibraryNote = document.getElementById('spineNote').value.trim();
+
+      const generatedLabels = chosenBooks.map(book => {
+        let footText = '';
+        if (footerMode === 'accession') footText = book.accession;
+        else if (footerMode === 'library') footText = defaultLibraryNote;
+        else if (footerMode === 'title') footText = book.title.length > 11 ? `${book.title.slice(0, 11)}…` : book.title;
+
+        return {
+          loc: book.loc,
+          code: book.code,
+          title: book.authorCode,
+          sub: footText,
+          color: useKdcAutoColor ? getKdcBandColor(book.code, book.loc) : defaultColor
+        };
+      });
+
+      if (replaceExisting) {
+        activeSigns = generatedLabels;
+      } else {
+        activeSigns = activeSigns.concat(generatedLabels);
+      }
+
+      // 자동으로 도서 등라벨 모드로 전환하여 즉시 조판 확인
+      if (labelMode !== 'spine') {
+        setLabelMode('spine');
+      } else {
+        saveState();
+        renderSheet();
+      }
+
+      document.getElementById('printSheet').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /* =========================================================
+       인쇄판 렌더링 및 상태 저장
+       ========================================================= */
+
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -576,10 +1325,11 @@
 
     function renderSheet() {
       const sheet = document.getElementById('printSheet');
-      document.getElementById('countBadge').textContent = `총 ${activeSigns.length}개 라벨 조판됨`;
+      const modeText = colorMode === 'bw' ? '흑백(B&W) 모드' : '컬러 모드';
+      document.getElementById('countBadge').textContent = `총 ${activeSigns.length}개 라벨 조판됨 (${modeText})`;
 
       if (!activeSigns.length) {
-        sheet.innerHTML = '<div class="empty-state">조판된 라벨이 없습니다. 위 프리셋을 클릭하거나 직접 입력하여 추가하세요.</div>';
+        sheet.innerHTML = '<div class="empty-state">조판된 라벨이 없습니다. 위 프리셋을 클릭하거나 장서 목록에서 도서를 선택해 생성하세요.</div>';
         return;
       }
 
@@ -603,6 +1353,8 @@
         sheet.innerHTML = activeSigns.map((s, idx) => `
           <div class="spine-label">
             <div class="card-actions no-print">
+              <button type="button" class="mini-btn" title="앞으로 이동" onclick="moveSign(${idx}, -1)">◀</button>
+              <button type="button" class="mini-btn" title="뒤로 이동" onclick="moveSign(${idx}, 1)">▶</button>
               <button type="button" class="mini-btn" title="복제" onclick="duplicateSign(${idx})">+1</button>
               <button type="button" class="mini-btn" title="삭제" onclick="removeSign(${idx})">×</button>
             </div>
@@ -622,6 +1374,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           mode: labelMode,
+          colorMode,
           cols: document.getElementById('colSelect').value,
           signs: activeSigns
         }));
@@ -633,21 +1386,41 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.signs)) activeSigns = parsed.signs;
-        if (parsed.cols) document.getElementById('colSelect').value = parsed.cols;
-        if (parsed.mode === 'spine' || parsed.mode === 'shelf') {
-          labelMode = parsed.mode;
-          document.getElementById('tabShelf').classList.toggle('active', labelMode === 'shelf');
-          document.getElementById('tabSpine').classList.toggle('active', labelMode === 'spine');
-          document.getElementById('shelfControls').style.display = labelMode === 'shelf' ? 'block' : 'none';
-          document.getElementById('spineControls').style.display = labelMode === 'spine' ? 'block' : 'none';
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.signs)) activeSigns = parsed.signs;
+          if (parsed.cols) document.getElementById('colSelect').value = parsed.cols;
+          if (parsed.colorMode === 'bw' || parsed.colorMode === 'color') {
+            colorMode = parsed.colorMode;
+          }
+          if (parsed.mode === 'spine' || parsed.mode === 'shelf') {
+            labelMode = parsed.mode;
+            document.getElementById('tabShelf').classList.toggle('active', labelMode === 'shelf');
+            document.getElementById('tabSpine').classList.toggle('active', labelMode === 'spine');
+            document.getElementById('shelfControls').style.display = labelMode === 'shelf' ? 'block' : 'none';
+            document.getElementById('spineControls').style.display = labelMode === 'spine' ? 'block' : 'none';
+          }
         }
-        updateGridCols();
       } catch (err) {
         // 무시
       }
+
+      // 캐시된 장서 목록이 있으면 자동 복원
+      try {
+        const cachedCatalog = localStorage.getItem(CATALOG_CACHE_KEY);
+        if (cachedCatalog) {
+          const parsedCatalog = JSON.parse(cachedCatalog);
+          if (Array.isArray(parsedCatalog) && parsedCatalog.length > 0) {
+            catalogBooks = parsedCatalog;
+            document.getElementById('catalogStatus').textContent = `이전 장서 · 총 ${catalogBooks.length}권`;
+            renderCatalogTable();
+          }
+        }
+      } catch (err) {
+        // 무시
+      }
+
+      setColorMode(colorMode);
     }
 
     loadState();
