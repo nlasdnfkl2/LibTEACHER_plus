@@ -491,6 +491,7 @@
   <script>
     const COLLECTION_DATA_KEY = 'collection_v1';
     const COLLECTION_LOCAL_KEY = 'libteacher_my_collection_local_v1';
+    const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbzK8_7e6t8m7-wPpwP-YNWpNkiLf_I4-LZezB9xYuwMrPtWqZCZtymtitDiZ3hXupcb/exec';
 
     let activeBucket = 'current';
     let activeVizMode = 'keyword';
@@ -503,6 +504,7 @@
     };
 
     let keywordsCache = { sig: '', keywords: [], sourceLabel: '' };
+    const resolvedBookUrlCache = new Map();
 
     function escapeHtml(v) {
       return String(v ?? '')
@@ -551,13 +553,22 @@
       }
     }
 
+    function sanitizeBookItem(item) {
+      const src = (item && typeof item === 'object') ? item : {};
+      const seq = extractSeqFromUrl(src.detailUrl) || String(src.seq || '').replace(/[^0-9]/g, '');
+      const detailUrl = seq ? `https://data4library.kr/bookV?seq=${encodeURIComponent(seq)}` : '';
+      return Object.assign({}, src, {
+        seq,
+        detailUrl,
+        disposedFlag: Boolean(src.disposedFlag)
+      });
+    }
+
     function normalizeCollectionPayload(raw) {
       const src = (raw && typeof raw === 'object') ? raw : {};
-      const current = Array.isArray(src.current) ? src.current : [];
-      const planned = Array.isArray(src.planned) ? src.planned : [];
-      const disposed = Array.isArray(src.disposed)
-        ? src.disposed.map(item => Object.assign({}, item, { disposedFlag: Boolean(item.disposedFlag) }))
-        : [];
+      const current = Array.isArray(src.current) ? src.current.map(sanitizeBookItem) : [];
+      const planned = Array.isArray(src.planned) ? src.planned.map(sanitizeBookItem) : [];
+      const disposed = Array.isArray(src.disposed) ? src.disposed.map(sanitizeBookItem) : [];
       return { current, planned, disposed };
     }
 
@@ -698,6 +709,8 @@
         title,
         author,
         kdc,
+        seq: '',
+        detailUrl: '',
         disposedFlag: bucket === 'disposed' ? disposedFlag : false
       };
 
@@ -711,6 +724,15 @@
       syncBucketTabButtons();
       renderAll();
       persistCollection(false);
+
+      // 등록 직후 백그라운드에서 도서관정보나루 seq 링크 선조회
+      resolveData4LibraryBookUrl(item).then(res => {
+        if (res && res.seq) {
+          item.seq = res.seq;
+          item.detailUrl = res.url;
+          persistCollection(false);
+        }
+      });
     }
 
     function moveToPlanned(id) {
@@ -772,17 +794,17 @@
     function addSampleBooks() {
       collectionState = {
         current: [
-          { id: 's1', isbn: '9788936434120', title: '아몬드', author: '손원평', kdc: '813.7 한국소설', disposedFlag: false },
-          { id: 's2', isbn: '9788954682152', title: '작별하지 않는다', author: '한강', kdc: '813.7 한국소설', disposedFlag: false },
-          { id: 's3', isbn: '9788934942467', title: '총 균 쇠', author: '재레드 다이아몬드', kdc: '909 세계사', disposedFlag: false },
-          { id: 's4', isbn: '9791168341234', title: '물리학자는 영화에서 과학을 본다', author: '정재승', kdc: '420 물리학', disposedFlag: false }
+          { id: 's1', isbn: '9788936434120', title: '아몬드', author: '손원평', kdc: '813.7 한국소설', seq: '2037399', detailUrl: 'https://data4library.kr/bookV?seq=2037399', disposedFlag: false },
+          { id: 's2', isbn: '9788954682152', title: '작별하지 않는다', author: '한강', kdc: '813.7 한국소설', seq: '', detailUrl: '', disposedFlag: false },
+          { id: 's3', isbn: '9788934942467', title: '총 균 쇠', author: '재레드 다이아몬드', kdc: '909 세계사', seq: '', detailUrl: '', disposedFlag: false },
+          { id: 's4', isbn: '9791168341234', title: '물리학자는 영화에서 과학을 본다', author: '정재승', kdc: '420 물리학', seq: '', detailUrl: '', disposedFlag: false }
         ],
         planned: [
-          { id: 's5', isbn: '9788901000011', title: '구판 컴퓨터 개론', author: '편집부', kdc: '004 전산학', disposedFlag: false }
+          { id: 's5', isbn: '9788901000011', title: '구판 컴퓨터 개론', author: '편집부', kdc: '004 전산학', seq: '', detailUrl: '', disposedFlag: false }
         ],
         disposed: [
-          { id: 's6', isbn: '9788901000028', title: '훼손된 구판 국어사전', author: '어문연구소', kdc: '711 한국어', disposedFlag: true },
-          { id: 's7', isbn: '9788901000035', title: '오래된 진로 가이드', author: '진로상담실', kdc: '325 교육학', disposedFlag: false }
+          { id: 's6', isbn: '9788901000028', title: '훼손된 구판 국어사전', author: '어문연구소', kdc: '711 한국어', seq: '', detailUrl: '', disposedFlag: true },
+          { id: 's7', isbn: '9788901000035', title: '오래된 진로 가이드', author: '진로상담실', kdc: '325 교육학', seq: '', detailUrl: '', disposedFlag: false }
         ]
       };
       renderAll();
@@ -790,27 +812,183 @@
     }
 
     /* ==========================================================================
-3. 용량 절약형 실시간 미리보기 (이미지 저장 없음)
+3. 용량 절약형 실시간 미리보기 (도서관정보나루 bookV?seq= 자동 연결)
        ========================================================================== */
-    function buildLivePreviewUrl(book) {
-      if (book.isbn) {
-        return `https://data4library.kr/bookV?isbn=${encodeURIComponent(book.isbn)}`;
+    function extractSeqFromUrl(url) {
+      const m = String(url || '').match(/data4library\.kr\/bookV\?[^#]*\bseq=([0-9]+)/i)
+        || String(url || '').match(/[?&]seq=([0-9]+)/i);
+      return m ? m[1] : '';
+    }
+
+    function getDirectSeqUrl(book) {
+      if (!book) return '';
+      const rawSeq = String(book.seq || '').replace(/[^0-9]/g, '');
+      if (rawSeq) {
+        return `https://data4library.kr/bookV?seq=${encodeURIComponent(rawSeq)}`;
       }
-      const query = [book.title, book.author].filter(Boolean).join(' ');
+      const seqFromUrl = extractSeqFromUrl(book.detailUrl);
+      if (seqFromUrl) {
+        return `https://data4library.kr/bookV?seq=${encodeURIComponent(seqFromUrl)}`;
+      }
+      return '';
+    }
+
+    function buildFallbackSearchUrl(book) {
+      const cleanAuthor = book && book.author && book.author !== '저자 미상' ? book.author : '';
+      const query = [book && book.title, cleanAuthor].filter(Boolean).join(' ').trim() || (book && book.isbn) || '';
       return `https://data4library.kr/search?searchType=all&searchKeyword=${encodeURIComponent(query)}`;
     }
 
-    function openLivePreview(fromBucket, id) {
+    function getApiEndpoint() {
+      if (window.LibTeacherStore && typeof window.LibTeacherStore.getApiUrl === 'function') {
+        return window.LibTeacherStore.getApiUrl() || APPS_SCRIPT_API_URL;
+      }
+      return (window.LibTeacherStore && window.LibTeacherStore.apiUrl) || APPS_SCRIPT_API_URL;
+    }
+
+    async function callAppsScriptAction(payload, timeoutMs = 8000) {
+      const endpoint = getApiEndpoint();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } catch (_) {
+          const qs = new URLSearchParams(payload).toString();
+          const resGet = await fetch(`${endpoint}?${qs}`, { signal: controller.signal });
+          if (!resGet.ok) throw new Error(`HTTP ${resGet.status}`);
+          return await resGet.json();
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function resolveData4LibraryBookUrl(book) {
+      const existingSeqUrl = getDirectSeqUrl(book);
+      if (existingSeqUrl) {
+        return { url: existingSeqUrl, seq: extractSeqFromUrl(existingSeqUrl), isDirectSeq: true };
+      }
+
+      const cacheKey = `${cleanIsbn(book.isbn)}|${(book.title || '').trim()}|${(book.author || '').trim()}`;
+      if (resolvedBookUrlCache.has(cacheKey)) {
+        return resolvedBookUrlCache.get(cacheKey);
+      }
+
+      const cleanAuthor = book.author && book.author !== '저자 미상' ? book.author : '';
+      const queryStr = cleanIsbn(book.isbn) || [book.title, cleanAuthor].filter(Boolean).join(' ').trim();
+      if (!queryStr) {
+        return { url: buildFallbackSearchUrl(book), seq: '', isDirectSeq: false };
+      }
+
+      try {
+        // 1차: 전용 resolveBookUrl 액션 호출
+        let data = await callAppsScriptAction({
+          action: 'resolveBookUrl',
+          isbn13: cleanIsbn(book.isbn),
+          title: book.title || '',
+          author: cleanAuthor,
+          query: queryStr
+        });
+
+        // 2차: 구버전 백엔드 호환용 searchBooksD4L 폴백
+        if (!data || !data.ok) {
+          data = await callAppsScriptAction({
+            action: 'searchBooksD4L',
+            isbn13: cleanIsbn(book.isbn),
+            title: book.title || '',
+            author: cleanAuthor,
+            query: queryStr
+          });
+        }
+
+        if (data && data.ok) {
+          const directSeq = extractSeqFromUrl(data.detailUrl) || String(data.seq || '').replace(/[^0-9]/g, '');
+          if (directSeq) {
+            const resolved = {
+              url: `https://data4library.kr/bookV?seq=${encodeURIComponent(directSeq)}`,
+              seq: directSeq,
+              isDirectSeq: true
+            };
+            resolvedBookUrlCache.set(cacheKey, resolved);
+            return resolved;
+          }
+
+          const items = Array.isArray(data.items) ? data.items : [];
+          for (const it of items) {
+            const itemSeq = extractSeqFromUrl(it.url) || String(it.seq || '').replace(/[^0-9]/g, '');
+            if (itemSeq) {
+              const resolved = {
+                url: `https://data4library.kr/bookV?seq=${encodeURIComponent(itemSeq)}`,
+                seq: itemSeq,
+                isDirectSeq: true
+              };
+              resolvedBookUrlCache.set(cacheKey, resolved);
+              return resolved;
+            }
+          }
+        }
+      } catch (_) {}
+
+      const fallback = { url: buildFallbackSearchUrl(book), seq: '', isDirectSeq: false };
+      resolvedBookUrlCache.set(cacheKey, fallback);
+      return fallback;
+    }
+
+    async function openLivePreview(fromBucket, id) {
       const book = (collectionState[fromBucket] || []).find(b => b.id === id);
       if (!book) return;
-      const url = buildLivePreviewUrl(book);
-      document.getElementById('previewTitle').textContent = `${book.title} — 실시간 미리보기`;
-      document.getElementById('previewSub').textContent =
-        `${book.author} · ${book.kdc} · ISBN: ${book.isbn || '없음'} (이미지 파일 저장 없음)`;
-      document.getElementById('previewUrlText').textContent = url;
-      document.getElementById('previewNewTab').href = url;
-      document.getElementById('previewFrame').src = url;
-      document.getElementById('previewModal').classList.add('is-open');
+
+      const modal = document.getElementById('previewModal');
+      const titleEl = document.getElementById('previewTitle');
+      const subEl = document.getElementById('previewSub');
+      const urlTextEl = document.getElementById('previewUrlText');
+      const newTabEl = document.getElementById('previewNewTab');
+      const frameEl = document.getElementById('previewFrame');
+
+      titleEl.textContent = `${book.title} — 실시간 미리보기`;
+      subEl.textContent = `${book.author} · ${book.kdc} · ISBN: ${book.isbn || '없음'} (이미지 파일 저장 없음)`;
+      modal.classList.add('is-open');
+
+      const directUrl = getDirectSeqUrl(book);
+      if (directUrl) {
+        urlTextEl.textContent = directUrl;
+        newTabEl.href = directUrl;
+        frameEl.src = directUrl;
+        return;
+      }
+
+      // seq가 없으면 도서관정보나루 API로 일련번호(seq) 조회 후 연결
+      const fallbackUrl = buildFallbackSearchUrl(book);
+      urlTextEl.textContent = '도서관정보나루 도서 일련번호(seq) 조회 중...';
+      newTabEl.href = fallbackUrl;
+      frameEl.src = 'about:blank';
+
+      const resolved = await resolveData4LibraryBookUrl(book);
+
+      // 모달이 닫혔거나 다른 책으로 전환된 경우 중단
+      if (!modal.classList.contains('is-open') || titleEl.textContent !== `${book.title} — 실시간 미리보기`) {
+        return;
+      }
+
+      if (resolved.isDirectSeq && resolved.seq) {
+        book.seq = resolved.seq;
+        book.detailUrl = resolved.url;
+        persistCollection(false);
+        urlTextEl.textContent = resolved.url;
+      } else {
+        urlTextEl.textContent = `${resolved.url} (일련번호 미등록 도서 · 통합검색 연결)`;
+      }
+
+      newTabEl.href = resolved.url;
+      frameEl.src = resolved.url;
     }
 
     function closePreviewModal() {
